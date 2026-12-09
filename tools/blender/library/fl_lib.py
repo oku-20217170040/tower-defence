@@ -365,6 +365,7 @@ PALETTE_PNG = os.path.join(OUT3D, "palette.png")
 SHARED_MAT = "FL_palette"
 UV_NAME = "UV0"
 UV1_NAME = "UV1"            # birlik yuruyusu: (x = parca kimligi, y = mentese z); bkz. units.py
+NOHULL_PROP = "fl_nohull"   # nesne ozel ozelligi: 1 -> kontur kabugu EKLENMEZ (kucuk detay / zemine yatik)
 UV1_PROP = "uv1"            # nesne ozel ozelligi (kimlik, mentese) -> merge'de UV1'e yazilir
 COL_NAME = "Col"            # kose rengi; alfa 1 = govde, 0 = kontur kabugu
 
@@ -436,7 +437,7 @@ ALIAS3D = {
     "pave": "cobble", "pave_dark": "stone_dark", "pave_light": "stone_light",
     # dusman birlikleri (units.py): foe_light/foe_glow artik kendi hucrelerinde
     "pod": "foe_light", "pod_dark": "foe_dark", "tread": "rubber",
-    "plate": "gunmetal", "plate_light": "steel_mid", "rotor": "steel_light",
+    "plate": "foe_dark", "plate_light": "foe", "rotor": "foe_light",
 }
 
 
@@ -450,7 +451,7 @@ def merge_for_export(objs, name, sharp_angle=None):
     toplar. Malzeme slotlari palet anahtarlari olarak kalir. Origin = dunya
     orijini. sharp_angle (derece): bu aciyi asan kenarlar keskin olur; None =
     hepsi yumusak."""
-    verts, faces, fkeys, fsm, fuv1 = [], [], [], [], []
+    verts, faces, fkeys, fsm, fuv1, fnh = [], [], [], [], [], []
     for ob, me in _eval_meshes(objs):
         keys = [_key_of(m) for m in ob.data.materials] or ["stone"]
         u1 = ob.get(UV1_PROP)
@@ -462,6 +463,7 @@ def merge_for_export(objs, name, sharp_angle=None):
             fkeys.append(keys[min(p.material_index, len(keys) - 1)])
             fsm.append(p.use_smooth)
             fuv1.append(u1)
+            fnh.append(1 if ob.get(NOHULL_PROP) else 0)
         bpy.data.meshes.remove(me)
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(verts, [], faces)
@@ -475,6 +477,9 @@ def merge_for_export(objs, name, sharp_angle=None):
     for p, k, s in zip(mesh.polygons, fkeys, fsm):
         p.material_index = used.index(k)
         p.use_smooth = s
+    if any(fnh):
+        nh = mesh.attributes.new("nohull", "INT", "FACE")
+        nh.data.foreach_set("value", fnh)
     bm = bmesh.new()
     bm.from_mesh(mesh)
     if any(u != (0.0, 0.0) for u in fuv1):
@@ -515,21 +520,26 @@ def add_outline_hull(ob, thickness=0.025):
     me = ob.data
     bm = bmesh.new()
     bm.from_mesh(me)
+    nhl = bm.faces.layers.int.get("nohull")
     col = bm.loops.layers.color.get(COL_NAME) or bm.loops.layers.color.new(COL_NAME)
     for f in bm.faces:
         for l in f.loops:
             l[col] = (1.0, 1.0, 1.0, 1.0)
-    if thickness > 0.0:
+    hull_faces = [f for f in bm.faces if not (nhl is not None and f[nhl])]
+    if thickness > 0.0 and hull_faces:
         def key(co):
             return (round(co.x * 1e4), round(co.y * 1e4), round(co.z * 1e4))
         acc = {}
-        for f in bm.faces:
+        for f in hull_faces:
             w = f.calc_area()
             for v in f.verts:
                 k = key(v.co)
                 acc[k] = acc.get(k, Vector()) + f.normal * w
-        geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
-        ret = bmesh.ops.duplicate(bm, geom=geom)["geom"]
+        geom = set(hull_faces)
+        for f in hull_faces:
+            geom.update(f.verts)
+            geom.update(f.edges)
+        ret = bmesh.ops.duplicate(bm, geom=list(geom))["geom"]
         nverts = [g for g in ret if isinstance(g, bmesh.types.BMVert)]
         nfaces = [g for g in ret if isinstance(g, bmesh.types.BMFace)]
         bmesh.ops.reverse_faces(bm, faces=nfaces)
@@ -540,6 +550,8 @@ def add_outline_hull(ob, thickness=0.025):
         for f in nfaces:
             for l in f.loops:
                 l[col] = (1.0, 1.0, 1.0, 0.0)
+    if nhl is not None:
+        bm.faces.layers.int.remove(nhl)
     bm.to_mesh(me)
     bm.free()
     return ob
