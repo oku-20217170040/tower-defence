@@ -45,7 +45,9 @@ namespace Frontline.Runtime
         {
             if (world == null || world.Grid == null) return;
 
-            bool use3D = terrain != null && terrain.isActiveAndEnabled;
+            // isActiveAndEnabled KULLANILMAZ: binder, TerrainView'dan ONCE
+            // uyanirsa false doner ve arazi hic kurulmaz (sprite zemin kalir).
+            bool use3D = terrain != null && terrain.enabled && terrain.gameObject.activeInHierarchy;
 
             if (tiles != null)
             {

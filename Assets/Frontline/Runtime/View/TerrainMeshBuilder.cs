@@ -236,11 +236,14 @@ namespace Frontline.Runtime
                 return Color.Lerp(p.DirtDark, p.Stone, 0.25f + 0.5f * fleck);
 
             // Taban: koyu cimen, yukseldikce kaya, tepede kar.
-            Color grass = Color.Lerp(p.GrassDark, p.Grass, 0.30f + 0.55f * patch);
-            Color rock = Color.Lerp(p.Stone, p.StoneLight, 0.25f + 0.6f * fleck);
-            float rocky = Mathf.Max(
-                TerrainHeightField.Noise.Smooth(0.55f, 2.2f, h),
-                TerrainHeightField.Noise.Smooth(0.45f, 1.1f, slope));
+            // Gorsel yon (T6/T9): zemin sakin ve koyu kalmali; acik gri kaya
+            // yalnizca gercekten yuksek/dik yerde. Aksi halde guney etegi
+            // kameraya yakin bir "beyaz pus" gibi gorunur.
+            Color grass = Color.Lerp(p.GrassDark, p.Grass, 0.05f + 0.30f * patch);
+            Color rock = Color.Lerp(p.StoneDark, p.Stone, 0.15f + 0.5f * fleck);
+            float rocky = 0.8f * Mathf.Max(
+                TerrainHeightField.Noise.Smooth(2.4f, 5.0f, h),
+                TerrainHeightField.Noise.Smooth(1.0f, 2.0f, slope));
             Color c = Color.Lerp(grass, rock, rocky);
 
             // Yuksek zirveler

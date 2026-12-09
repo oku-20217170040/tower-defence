@@ -94,6 +94,9 @@ namespace Frontline.Runtime
         [Tooltip("Cift dokunma araligi (saniye): yaw'i sifirlar.")]
         public float doubleTapSeconds = 0.3f;
 
+        [Tooltip("Sis/far kameranin mesafesine gore ayarlansin (beyaz pus duzeltmesi).")]
+        public bool fogFollowsCamera = true;
+
         public float nearClip = 1f;
         public float farClip = 90f;
 
@@ -526,6 +529,22 @@ namespace Frontline.Runtime
 
             transform.SetPositionAndRotation(CameraRigMath.Position(focus, pitch, yaw, distance),
                                              CameraRigMath.Rotation(pitch, yaw));
+            UpdateAtmosphere();
+        }
+
+        /// <summary>
+        /// Sis ve far, kameranin odaga mesafesine baglanir. Sabit sis
+        /// (36-78) genis kademede (mesafe ~50) tum haritayi beyaza
+        /// boyuyordu ("haritanin ustunde beyaz pus"). Sis ancak odagin
+        /// ONUNDE degil, oynanabilir alanin ARDINDA baslar.
+        /// </summary>
+        private void UpdateAtmosphere()
+        {
+            if (!fogFollowsCamera || !RenderSettings.fog) return;
+            float depth = world.Space.WorldHeight + 6f;
+            RenderSettings.fogStartDistance = distance + depth * 0.9f;
+            RenderSettings.fogEndDistance = distance + depth * 2.2f;
+            targetCamera.farClipPlane = Mathf.Max(farClip, RenderSettings.fogEndDistance + 4f);
         }
 
         private float ClampSize(float size)

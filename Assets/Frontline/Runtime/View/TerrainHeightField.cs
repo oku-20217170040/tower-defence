@@ -248,7 +248,10 @@ namespace Frontline.Runtime
             float ox = Math.Max(Math.Max(-ux, ux - w), 0f);
             float oy = Math.Max(Math.Max(-vy, vy - h), 0f);
             float o = Math.Min(1f, Math.Max(ox / SkirtSide, oy / SkirtEnd));
-            float wall = 4.2f * Noise.Smooth(0.1f, 1f, o);
+            // Kamera guneyde: guney duvari alcak kalir (4,2 -> 1,6), yoksa
+            // ekranin altini kapatir ve zirve karlari beyaz pus gibi gorunur.
+            float wallHeight = 1.6f + 2.6f * Noise.Smooth(-6f, 3f, vy);
+            float wall = wallHeight * Noise.Smooth(0.1f, 1f, o);
 
             float height = (amp + wall) * ramp;
 
