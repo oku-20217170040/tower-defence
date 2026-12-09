@@ -418,8 +418,25 @@ def assert_budget(objs, max_tris, max_height=None, label=""):
     return n
 
 
+# 3D'de palet dokusu 32 hucre ve dolu: 2D'ye ozel kule/us renkleri (rust, ice,
+# crimson, armor, pave...) dokuda yok. Export'ta en yakin doku anahtarina
+# eslenir (yalnizca _key_of; 2D render'lar toon(key) ile kendi rengini korur).
+ALIAS3D = {
+    "rust": "dirt", "rust_dark": "dirt_dark", "rust_light": "brass",
+    "ice": "water", "ice_dark": "water_deep", "ice_light": "stone_light",
+    "lens": "snow",
+    "crimson": "flower_a", "crimson_dark": "bark", "crimson_light": "flower_a",
+    "glow_red": "flower_a",
+    "white": "stone_light", "white_dark": "stone", "signal": "hazard",
+    "core": "hazard", "core_dark": "brass", "gate": "rubber",
+    "armor": "olive", "armor_dark": "olive_dark", "armor_light": "olive_light",
+    "pave": "stone", "pave_dark": "stone_dark", "pave_light": "stone_light",
+}
+
+
 def _key_of(mat):
-    return mat.name[3:] if mat is not None and mat.name.startswith("FL_") else "stone"
+    k = mat.name[3:] if mat is not None and mat.name.startswith("FL_") else "stone"
+    return ALIAS3D.get(k, k)
 
 
 def merge_for_export(objs, name, sharp_angle=None):
@@ -583,8 +600,9 @@ def bake_palette_uv(ob):
 
 
 def export_fbx(objs, name, group, outline=0.025, sharp_angle=None,
-               max_tris=None, max_height=None, tag=None):
-    """Kaynak nesneleri tek mesh'e toplayip FBX'e yazar.
+               max_tris=None, max_height=None, tag=None, empties=None):
+    """empties: [(ad, (x, y, z))] -> mesh'in cocugu bos objeler (Mount, Muzzle,
+    Door); FBX'e dahil edilir. Kaynak nesneleri tek mesh'e toplayip FBX'e yazar.
 
     Dosya: OUT3D/<group>/<name>.fbx. Ciktida nesne sahnede kalir
     (FL_OUT3D koleksiyonu) ki onizleme alinabilsin; cleanup_out3d() siler.
@@ -599,14 +617,27 @@ def export_fbx(objs, name, group, outline=0.025, sharp_angle=None,
     if lo.z < -0.1:   # 0.1'e kadar gomulme (kaya/cali) serbest; zemin onu gizler
         raise AssertionError("%s zeminin altina iniyor: z=%.3f" % (name, lo.z))
     assert_budget(final, max_tris or 10 ** 9, max_height, tag or name)
+    kids = []
+    for en, loc in (empties or []):
+        e = bpy.data.objects.new(en, None)
+        e.empty_display_type = "PLAIN_AXES"
+        e.empty_display_size = 0.05
+        coll_o = bpy.data.collections[PREVIEW_COLL]
+        coll_o.objects.link(e)
+        e.parent = final
+        e.location = loc
+        kids.append(e)
     path = os.path.join(OUT3D, group, name + ".fbx")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
     final.select_set(True)
+    for e in kids:
+        e.select_set(True)
     bpy.context.view_layer.objects.active = final
-    with bpy.context.temp_override(selected_objects=[final], active_object=final,
-                                   selected_editable_objects=[final]):
+    sel = [final] + kids
+    with bpy.context.temp_override(selected_objects=sel, active_object=final,
+                                   selected_editable_objects=sel):
         bpy.ops.export_scene.fbx(
             filepath=path, use_selection=True, object_types={"MESH", "EMPTY"},
             apply_scale_options="FBX_SCALE_ALL", bake_space_transform=True,

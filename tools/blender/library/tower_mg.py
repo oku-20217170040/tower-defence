@@ -111,3 +111,13 @@ def build_all(render=True):
             out.append(fl.render_collection(turret.name,
                        os.path.join(fl.OUT_TOWERS, "%s_L%d_turret.png" % (PREFIX, level))))
     return out
+
+
+def build_3d(preview_dir=None):
+    """3D FBX: out3d/towers/mg_base.fbx (+Mount), mg_L{1,2,3}.fbx (+Muzzle)."""
+    import tower3d
+    res, finals = tower3d.build_tower(PREFIX, build_base, build_turret,
+                                      drop={3: ("_vent", "_hatchcap", "_drumcap", "_fin1")})
+    if preview_dir:
+        tower3d.preview_levels(finals, os.path.join(preview_dir, "mg.png"))
+    return res, finals

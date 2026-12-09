@@ -20,6 +20,7 @@ OLCU - kod bu sayilara baglidir, degistirirsen BaseGateGeometry'yi de degistir:
 """
 import math
 import os
+import bpy
 
 import fl_lib as fl
 
@@ -132,3 +133,128 @@ def build_all(render=True):
         fl.render_tilted(g.name, os.path.join(fl.OUT_SPRITES, "home_base_ground.png"),
                          CANVAS * 2.0, TILT, TARGET_Y, resolution=1024),
     ]
+
+
+# ================================================================== 3D
+# Spec 2026-12-09 bolum 4-5. Cikti: tools/blender/out3d/base/
+#   home_castle.fbx      kale (kapi kanadi YOK), bos obje 'Door'
+#   home_gate_leaf.fbx   kapi kanadi, origin = mentese (dikey eksen, Z donusu)
+#   home_ground.fbx      halka yol + avlu + kapi rampasi (kontursuz)
+# Koordinat: origin = YAPININ ZEMIN MERKEZI (us hucresinin BaseGateGeometry.
+# CenterUp = 1,2 hucre kuzeyi). 1 birim = 1 hucre. Kuzey = +Y.
+# Kapi: BaseGateGeometry.DoorUp = 1,0 -> Door = (0, 1.0, 0). Yapi, 2D modelin
+# 1/0,535 = 1,869 kati (kapi evi on yuzu tam y = 1,0 olsun diye; 2D'deki 2,2
+# hucre/birim egim yuzunden kapi 1,0'a oturuyordu, 3D'de egim yok).
+# Halka yol: BaseGateGeometry.RoadX/RoadY merkez elipsi (birlikler bu yolda
+# yuruyor); serit yarim genisligi 2D'deki 0,12 * 2,2 = 0,264 (x), 0,239 (y).
+
+GATE_DOOR_UP = 1.0      # BaseGateGeometry.DoorUp
+ROAD_X, ROAD_Y = 1.628, 1.475     # BaseGateGeometry.RoadX / RoadY
+S3 = GATE_DOOR_UP / 0.535
+LEAF_W, LEAF_T, LEAF_H = 0.38, 0.05, 0.467
+LEAF_Y = 1.005
+HINGE = (-LEAF_W / 2, LEAF_Y, 0.0)
+CASTLE_MAX, LEAF_MAX, GROUND_MAX = 3300, 300, 900   # toplam <= 4500
+
+
+def _castle_3d():
+    import tower3d
+    with tower3d.lean():
+        c = build_structure()
+    for o in list(c.objects):
+        if o.name.endswith("_door"):
+            bpy.data.objects.remove(o, do_unlink=True)
+    fl.scale_collection(c, S3)
+    fl.box(c, "home_passage", (0.40, 0.02, LEAF_H), (0, 0.985, LEAF_H / 2), "gate", bevel=0.0)
+    return c
+
+
+def _leaf_3d():
+    c = fl.fresh_collection("B3_gate_leaf")
+    cx = LEAF_W / 2
+    fl.box(c, "leaf_plank", (LEAF_W, LEAF_T, LEAF_H - 0.02), (cx, 0, LEAF_H / 2), "steel_mid", bevel=0.0)
+    for i, z in enumerate((0.10, 0.36)):
+        fl.box(c, "leaf_band%d" % i, (LEAF_W + 0.01, LEAF_T + 0.02, 0.06), (cx, 0, z), "steel_dark", bevel=0.0)
+    fl.box(c, "leaf_stripe", (0.05, LEAF_T + 0.02, 0.30), (cx + 0.12, 0, 0.23), "hazard", bevel=0.0)
+    fl.box(c, "leaf_handle", (0.04, 0.04, 0.10), (LEAF_W - 0.05, -LEAF_T / 2 - 0.02, 0.23), "brass", bevel=0.0)
+    fl.cyl(c, "leaf_hinge", 0.032, LEAF_H, (0, 0, LEAF_H / 2), "steel_light", verts=8)
+    return c
+
+
+def _ground_3d():
+    c = fl.fresh_collection("B3_ground")
+    fl.cyl(c, "yard", 1.15, 0.02, (0, 0, 0.01), "pave_dark", verts=24)
+    hw_x, hw_y = 0.264, 0.239
+    n = 28
+    for i in range(n):
+        t = 2 * math.pi * (i + 0.5) / n
+        if abs(math.degrees(t) - 90.0) < 13.0:
+            continue        # kapi rampasinin oldugu yer
+        x, y = ROAD_X * math.cos(t), ROAD_Y * math.sin(t)
+        ang = math.atan2(ROAD_Y * math.cos(t), -ROAD_X * math.sin(t))
+        seg = 2 * math.pi * 1.55 / n * 0.9
+        fl.box(c, "road%d" % i, (seg, 0.5, 0.03), (x, y, 0.015),
+               "pave" if i % 2 == 0 else "pave_dark", bevel=0.0, rot=(0, 0, ang))
+    fl.box(c, "ramp", (0.5, 0.60, 0.034), (0, 1.30, 0.017), "pave_light", bevel=0.0)
+    for i, x in enumerate((-0.27, 0.27)):
+        fl.box(c, "rampedge%d" % i, (0.04, 0.60, 0.040), (x, 1.30, 0.02), "hazard", bevel=0.0)
+    for i in range(3):
+        fl.star(c, "arrow%d" % i, 3, 0.09, 0.045, (0, 1.50 - 0.18 * i, 0.036), "steel_dark",
+                rot_z=math.radians(-90))
+    return c
+
+
+def build_3d(preview_dir=None):
+    """Us 3D FBX'leri. Dondurur {ad: ucgen} + onizleme."""
+    import os
+    import tower3d
+    res = {}
+    cc = _castle_3d()
+    ho = fl.export_fbx(cc.objects, "home_castle", "base", outline=0.025, sharp_angle=35.0,
+                       max_tris=CASTLE_MAX, tag="home_castle",
+                       empties=[("Door", (0.0, GATE_DOOR_UP, 0.0))])
+    lc = _leaf_3d()
+    hl = fl.export_fbx(lc.objects, "home_gate_leaf", "base", outline=0.02, sharp_angle=35.0,
+                       max_tris=LEAF_MAX, tag="home_gate_leaf")
+    gc = _ground_3d()
+    hg = fl.export_fbx(gc.objects, "home_ground", "base", outline=0.0, sharp_angle=40.0,
+                       max_tris=GROUND_MAX, tag="home_ground")
+    for k, o in (("castle", ho), ("leaf", hl), ("ground", hg)):
+        res[k] = fl.tri_count(o)
+    res["total"] = res["castle"] + res["leaf"] + res["ground"]
+    lo, hi = fl.bounds(ho)
+    res["castle_bounds"] = [tuple(round(v, 3) for v in lo), tuple(round(v, 3) for v in hi)]
+    res["door"] = (0.0, GATE_DOOR_UP, 0.0)
+    res["hinge"] = tuple(round(v, 3) for v in HINGE)
+    if preview_dir:
+        whole = _join([hg, ho, (hl, HINGE)], "pv_base")
+        fl.preview([whole], os.path.join(preview_dir, "base_sw.png"), size=(1200, 800))
+        whole2 = _join([hg, ho, (hl, HINGE)], "pv_base2")
+        fl.preview([whole2], os.path.join(preview_dir, "base_ne.png"), size=(1200, 800),
+                   eye=(0.45, 1.0, 0.55))
+    return res
+
+
+def _join(parts, name):
+    """Onizleme icin parcalari (nesne | (nesne, konum)) tek nesne olarak birlestirir."""
+    import bpy
+    coll = bpy.data.collections[fl.PREVIEW_COLL]
+    cps = []
+    for p in parts:
+        o, loc = (p if isinstance(p, tuple) else (p, (0, 0, 0)))
+        cp = o.copy()
+        cp.data = o.data.copy()
+        cp.parent = None
+        cp.location = loc
+        coll.objects.link(cp)
+        cps.append(cp)
+    for o in bpy.context.view_layer.objects:
+        o.select_set(False)
+    for o in cps:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = cps[0]
+    with bpy.context.temp_override(selected_objects=cps, active_object=cps[0],
+                                   selected_editable_objects=cps):
+        bpy.ops.object.join()
+    cps[0].name = name
+    return cps[0]

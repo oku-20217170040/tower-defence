@@ -272,3 +272,23 @@ def build_all(render=True):
     for prefix in TOWERS:
         out += build(prefix, render)
     return out
+
+
+SUPPORT = ("tm", "rd")
+# Butce asilirsa (kontur kabugu dahil) once atilacak ikincil parcalar.
+DROP3D = {"tm": {3: ("_ringin", "_pupil")}}
+
+
+def build_3d(prefix, preview_dir=None):
+    """3D FBX: out3d/towers/<kod>_base.fbx (+Mount), <kod>_L{1,2,3}.fbx (+Muzzle;
+    tm/rd destek kuleleri namlusuz: Muzzle yok)."""
+    import tower3d
+    make_base, make_turret = TOWERS[prefix]
+    res, finals = tower3d.build_tower(prefix, make_base, make_turret,
+                                      support=prefix in SUPPORT,
+                                      riser="steel_dark" if prefix in SUPPORT else "steel_mid",
+                                      drop=DROP3D.get(prefix))
+    if preview_dir:
+        tower3d.preview_levels(finals, os.path.join(preview_dir, prefix + ".png"))
+    return res, finals
+

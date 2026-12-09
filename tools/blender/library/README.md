@@ -11,7 +11,8 @@ yeniden modelleme, ana dosyayı açıp üzerinden devam et.**
 | `frontline_assets.blend` | Ana dosya. Bütün asset'ler, her parça ayrı koleksiyonda. |
 | `fl_lib.py` | Ortak altyapı: palet, toon malzeme, ışık, kamera, kontur, render. |
 | `tower_mg.py` | Makineli Tüfek kulesi. |
-| `towers.py` | Topçu, Keskin Nişancı, Zaman Bozulması, Radar kuleleri. |
+| `towers.py` | Topçu, Keskin Nişancı, Zaman Bozulması, Radar kuleleri. `build_3d(kod)`. |
+| `tower3d.py` | Kule 3D ortak hattı (lean mod, Mount/Muzzle, önizleme). `tower3d.build_all(preview_dir)` 5 kuleyi üretir. |
 | `scenery.py` | Ağaç, kaya, krater, dağ (2.5D sprite). `build_3d()` → `nature.py`. |
 | `nature.py` | **3D** doğa: 3 ağaç, 3 kaya, 3 çalı, 3 çiçek, 2 çimen, 3 dağ, 2 uçurum, 2 krater (FBX). |
 | `probe.py` | `AxisProbe`: Blender→Unity eksen testi modeli (FBX). |
@@ -58,11 +59,11 @@ yeniden kurarlar, başka asset'lere dokunmazlar.
 
 | Asset | Koleksiyonlar | Çıktı | Script | 3D çıktı |
 |---|---|---|---|---|
-| Makineli Tüfek | `TW_mg_base`, `TW_mg_L{1,2,3}_turret` | `Art/TowerSet/mg_*.png` | `tower_mg.py` | yok (Aşama 5) |
-| Topçu | `TW_cn_base`, `TW_cn_L{1,2,3}_turret` | `Art/TowerSet/cn_*.png` | `towers.py` | yok (Aşama 5) |
-| Keskin Nişancı | `TW_sn_base`, `TW_sn_L{1,2,3}_turret` | `Art/TowerSet/sn_*.png` | `towers.py` | yok (Aşama 5) |
-| Zaman Bozulması | `TW_tm_base`, `TW_tm_L{1,2,3}_turret` | `Art/TowerSet/tm_*.png` | `towers.py` | yok (Aşama 5) |
-| Radar | `TW_rd_base`, `TW_rd_L{1,2,3}_turret` | `Art/TowerSet/rd_*.png` | `towers.py` | yok (Aşama 5) |
+| Makineli Tüfek | `TW_mg_base`, `TW_mg_L{1,2,3}_turret` | `Art/TowerSet/mg_*.png` | `tower_mg.py` | `out3d/towers/mg_base.fbx` (+`Mount`), `mg_L{1,2,3}.fbx` (`Muzzle`) |
+| Topçu | `TW_cn_base`, `TW_cn_L{1,2,3}_turret` | `Art/TowerSet/cn_*.png` | `towers.py` | `out3d/towers/cn_base.fbx` (+`Mount`), `cn_L{1,2,3}.fbx` (`Muzzle`) |
+| Keskin Nişancı | `TW_sn_base`, `TW_sn_L{1,2,3}_turret` | `Art/TowerSet/sn_*.png` | `towers.py` | `out3d/towers/sn_base.fbx` (+`Mount`), `sn_L{1,2,3}.fbx` (`Muzzle`) |
+| Zaman Bozulması | `TW_tm_base`, `TW_tm_L{1,2,3}_turret` | `Art/TowerSet/tm_*.png` | `towers.py` | `out3d/towers/tm_base.fbx` (+`Mount`), `tm_L{1,2,3}.fbx` (namlusuz, Muzzle yok) |
+| Radar | `TW_rd_base`, `TW_rd_L{1,2,3}_turret` | `Art/TowerSet/rd_*.png` | `towers.py` | `out3d/towers/rd_base.fbx` (+`Mount`), `rd_L{1,2,3}.fbx` (namlusuz, Muzzle yok) |
 | Ağaç (küçük, büyük) | `EN_tree`, `EN_tree_large` | `Sprites/Frontline/scenery_tree*.png` | `scenery.py` | `out3d/trees/tree_{small,large,pine}.fbx` (`nature.py`) |
 | Kaya (küçük, büyük) | `EN_rock`, `EN_rock_large` | `Sprites/Frontline/scenery_rock*.png` | `scenery.py` | `out3d/rocks/rock_{small,large,flat}.fbx` (`nature.py`; ayrıca `bushes/`, `flowers/`, `grass/`) |
 | Krater | `EN_crater` | `Sprites/Frontline/scenery_crater.png` | `scenery.py` | `out3d/craters/crater_{a,b}.fbx` (`nature.py`) |
@@ -72,7 +73,7 @@ yeniden kurarlar, başka asset'lere dokunmazlar.
 | İsabet patlamaları | `FX_fx_{battery,ambush,beam}_impact` | `Sprites/Frontline/fx_*_impact.png` | `fx.py` | yok (Aşama 8) |
 | Toz patlaması | `FX_fx_scenery_burst` | `Sprites/Frontline/fx_scenery_burst.png` | `fx.py` | yok (Aşama 8) |
 | Birlikler (7 tür) | `UN_infantry`, `UN_scout`, `UN_soldier`, `UN_blind`, `UN_brood`, `UN_queen`, `UN_flyer` | `Sprites/Frontline/u_*.png` | `units.py` | yok (Aşama 6) |
-| Üs (yapı + zemin) | `BS_home`, `BS_home_ground` | `Sprites/Frontline/home_base.png`, `home_base_ground.png` | `base.py` | yok (Aşama 7) |
+| Üs (yapı + zemin) | `BS_home`, `BS_home_ground` | `Sprites/Frontline/home_base.png`, `home_base_ground.png` | `base.py` | `out3d/base/home_castle.fbx` (+`Door`), `home_gate_leaf.fbx` (menteşe origin), `home_ground.fbx` |
 | Arayüz ve işaretler | (Blender'da değil) | `Resources/UI/*.png`, `Sprites/Frontline/fx_range_ring.png`, `fx_focus_marker.png`, `fx_star.png` | `ui.py` | — |
 | Zemin döşemeleri | (Blender'da değil) | `Sprites/Frontline/tile_*.png` | `tiles.py` | — (arazi shader'ı) |
 | Eksen sondası | `TS_axisprobe` | — | `probe.py` | `out3d/probe/AxisProbe.fbx` |
@@ -106,3 +107,22 @@ modifier'ları uygular, tek mesh'e toplar, ters gövde kontur kabuğu ekler
 `palette_data.TEX_ORDER` DEĞİŞTİRİLMEZ. Önizleme malzemesi arka yüz kesmeyi
 (backface culling) AÇIK kullanır; Unity shader'ı da kabuk için `Cull Back`
 olmalı (kabuk yüzleri ters).
+
+### Kule ve üs 3D (tower3d.py, base.py)
+```python
+import tower3d, base
+tower3d.build_all(preview_dir=r"<klasor>")   # 5 kule: kaide(+Mount) + L1-3 taret(+Muzzle)
+base.build_3d(preview_dir=r"<klasor>")       # home_castle(+Door), home_gate_leaf, home_ground
+fl.cleanup_out3d(); fl.save_library()
+```
+- Kaide z=0; `Mount` = (0,0,0.36). Taret FBX origin = dönme ekseni (Mount'ta);
+  `Muzzle` namlu ucunda (MG L3: ayrıca `MuzzleL/MuzzleR`). Tm/Rd'de Muzzle yok.
+- Kaynak = mevcut 2D üreticiler; `tower3d.lean()` 2D koleksiyonlara dokunmadan
+  `T3_*`/`B3_*` koleksiyonlarına, düşük kenarlı silindirle üretir (kontur dahil bütçe).
+- Palet dokusu 32 hücre ve dolu: 2D'ye özel renkler (rust, ice, crimson, armor,
+  pave...) `fl_lib.ALIAS3D` ile en yakın doku hücresine eşlenir. Yeni renk
+  gerekirse önce doku hücresi ayrılmalı (RESERVED kalmadı).
+- Üs: origin = yapının zemin merkezi (hücre merkezinden `CenterUp`=1,2 kuzeyde).
+  `Door` = (0, 1.0, 0) = `BaseGateGeometry.DoorUp`. Kapı kanadı menteşesi
+  (-0.19, 1.005, 0); kanat +X'e uzanır, Z etrafında döner. Halka yol
+  `RoadX/RoadY` elipsinde.
