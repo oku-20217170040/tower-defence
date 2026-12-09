@@ -27,11 +27,18 @@ namespace Frontline.Runtime
         [Tooltip("Diskin saydamsizligi. Silik olmali: alani gosterir ama " +
                  "altindaki sahneyi bogmaz.")]
         [Range(0f, 1f)]
-        public float alpha = 0.20f;
+        public float alpha = 0.06f;
 
         [Tooltip("3D halka (ArtLibrary.rangeRingPrefab) saydamligi.")]
         [Range(0f, 1f)]
-        public float ring3DAlpha = 0.85f;
+        public float ring3DAlpha = 0.55f;
+
+        [Tooltip("Halka cizgi kalinligi (hucre cinsinden). Yaricaptan BAGIMSIZ: " +
+                 "eski prefab halka yaricapla birlikte kalinlasiyordu, 6,5 hucrelik " +
+                 "Nisanci menzili duvar gibi gorunuyordu.")]
+        public float lineWidthCells = 0.05f;
+
+        private Mesh ringMesh;
 
         private SpriteRenderer spriteRenderer;
         private GameObject ring3D;
@@ -72,11 +79,52 @@ namespace Frontline.Runtime
                     ring3DGhost = GhostFx.Attach(ring3D, new Color(ringColor.r, ringColor.g, ringColor.b, ring3DAlpha));
                 }
 
-                // Halka prefab'i yaricap 1; dunya yaricapi worldDiameter / 2.
-                float k = worldDiameter * 0.5f / Mathf.Max(0.0001f, parentScale);
-                ring3D.transform.localPosition = new Vector3(0f, 0f, -0.04f / Mathf.Max(0.0001f, parentScale));
-                ring3D.transform.localScale = new Vector3(k, k, 1f);
+                // Cizgi kalinligi sabit kalsin: mesh DUNYA birimiyle (yaricap R,
+                // kalinlik w) uretilir, olcek geri alinir (ebeveyn parentScale ile olcekli).
+                float inv = 1f / Mathf.Max(0.0001f, parentScale);
+                var mf = ring3D.GetComponentInChildren<MeshFilter>();
+                if (mf != null)
+                {
+                    if (ringMesh == null) { ringMesh = new Mesh { name = "RangeRingThin" }; ringMesh.MarkDynamic(); }
+                    BuildRing(ringMesh, worldDiameter * 0.5f, Mathf.Max(0.01f, lineWidthCells * cellSize));
+                    mf.sharedMesh = ringMesh;
+                    mf.transform.localPosition = Vector3.zero;
+                    mf.transform.localRotation = Quaternion.identity;
+                    mf.transform.localScale = Vector3.one;
+                }
+                ring3D.transform.localPosition = new Vector3(0f, 0f, -0.04f * inv);
+                ring3D.transform.localRotation = Quaternion.identity;
+                ring3D.transform.localScale = new Vector3(inv, inv, 1f);
             }
+        }
+
+        /// <summary>XY duzleminde, merkezde, yaricap r ve kalinlik w olan duz halka.</summary>
+        public static void BuildRing(Mesh mesh, float r, float w)
+        {
+            const int seg = 96;
+            float ri = Mathf.Max(0.001f, r - w * 0.5f), ro = r + w * 0.5f;
+            var v = new Vector3[seg * 2];
+            var n = new Vector3[seg * 2];
+            var uv = new Vector2[seg * 2];
+            var t = new int[seg * 12];
+            for (int i = 0; i < seg; i++)
+            {
+                float a = i * Mathf.PI * 2f / seg;
+                float c = Mathf.Cos(a), sn = Mathf.Sin(a);
+                v[i * 2] = new Vector3(c * ri, sn * ri, 0f);
+                v[i * 2 + 1] = new Vector3(c * ro, sn * ro, 0f);
+                n[i * 2] = n[i * 2 + 1] = Vector3.back;
+                uv[i * 2] = new Vector2(0f, 0f); uv[i * 2 + 1] = new Vector2(1f, 1f);
+                int j = (i + 1) % seg, k = i * 12;
+                // Cift yuzlu: kamera hangi yandan bakarsa baksin gorunur.
+                t[k] = i * 2; t[k + 1] = i * 2 + 1; t[k + 2] = j * 2;
+                t[k + 3] = i * 2 + 1; t[k + 4] = j * 2 + 1; t[k + 5] = j * 2;
+                t[k + 6] = i * 2; t[k + 7] = j * 2; t[k + 8] = i * 2 + 1;
+                t[k + 9] = i * 2 + 1; t[k + 10] = j * 2; t[k + 11] = j * 2 + 1;
+            }
+            mesh.Clear();
+            mesh.vertices = v; mesh.normals = n; mesh.uv = uv; mesh.triangles = t;
+            mesh.RecalculateBounds();
         }
 
         public void Show()
