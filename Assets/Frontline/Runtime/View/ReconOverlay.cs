@@ -27,6 +27,13 @@ namespace Frontline.Runtime
         [Range(1, 8)]
         public int texelsPerCell = 4;
 
+        [Tooltip("Kapali ise sprite cizilmez; doku yalnizca arazi shader'ina verilir " +
+                 "(TerrainView, _ReconTex). BattlefieldViewBinder ayarlar.")]
+        public bool drawAsSprite = true;
+
+        /// <summary>Kesif izi dokusu (TerrainView shader'ina baglanir).</summary>
+        public Texture2D Texture => texture;
+
         private BattleGrid grid;
         private ReconMap recon;
         private DecoyField decoy;
@@ -76,6 +83,7 @@ namespace Frontline.Runtime
             spriteRenderer.sprite = Sprite.Create(
                 texture, rect, new Vector2(0.5f, 0.5f), texelsPerCell / space.CellSize);
             spriteRenderer.sortingOrder = sortingOrder;
+            spriteRenderer.enabled = drawAsSprite;
 
             // Izgara dunya orijininde ortalandigi icin overlay de orada durur.
             transform.position = Vector3.zero;

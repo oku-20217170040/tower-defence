@@ -12,6 +12,8 @@ namespace Frontline.Runtime
     public sealed class BattlefieldViewBinder : MonoBehaviour
     {
         public Battlefield world;
+        [Tooltip("Aktifse 3D arazi cizilir; yoksa/kapaliysa eski sprite zemin (GridTileRenderer) yedekte.")]
+        public TerrainView terrain;
         public GridTileRenderer tiles;
         public ReconOverlay overlay;
         public Camera targetCamera;
@@ -43,11 +45,24 @@ namespace Frontline.Runtime
         {
             if (world == null || world.Grid == null) return;
 
+            bool use3D = terrain != null && terrain.isActiveAndEnabled;
+
             if (tiles != null)
-                tiles.Build(world.Grid, world.Space);
+            {
+                tiles.gameObject.SetActive(!use3D);
+                if (!use3D) tiles.Build(world.Grid, world.Space);
+            }
+
+            if (use3D)
+                terrain.Build(world.Grid, world.Space, world.Heights, world.TerrainSeed);
 
             if (overlay != null)
+            {
+                // 3D arazide iz sprite olarak degil arazi shader'inda cizilir.
+                overlay.drawAsSprite = !use3D;
                 overlay.Bind(world.Grid, world.Recon, world.Decoy, world.Space);
+                if (use3D) terrain.SetRecon(overlay.Texture);
+            }
 
             FitCamera();
         }

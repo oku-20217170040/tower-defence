@@ -127,10 +127,14 @@ namespace Frontline.Runtime
         public GridSpace Space { get; private set; }
 
         /// <summary>
-        /// Arazi yuksekligi (3D dunya, Asama 0: duz). Yalnizca gorunum ve
-        /// dokunma secimi (GridPick) kullanir; oyun mantigi z = 0'da kalir.
+        /// Arazi yuksekligi (3D dunya, Asama 3: prosedurel vadi). Yalnizca
+        /// gorunum ve dokunma secimi (GridPick) kullanir; oyun mantigi
+        /// z = 0'da kalir. Oynanabilir hucrelerde fark <= 0,1 birimdir.
         /// </summary>
-        public TerrainHeightField Heights => TerrainHeightField.Flat;
+        public TerrainHeightField Heights { get; private set; } = TerrainHeightField.Flat;
+
+        /// <summary>Arazinin uretildigi seed (renk/gurultu icin gorunum katmani da kullanir).</summary>
+        public int TerrainSeed { get; private set; }
 
         /// <summary>Haritadaki yikilabilir kaya ve agaclar.</summary>
         public SceneryMap Scenery { get; private set; }
@@ -450,6 +454,10 @@ namespace Frontline.Runtime
 
             BuildFields();
             BuildEndpoints();
+
+            TerrainSeed = activeSeed + attempt;
+            Heights = TerrainHeightField.Create(Grid, Space, TerrainSeed,
+                cell => HomeBaseView.IsReservedCell(this, cell));
 
             Debug.Log("[Battlefield] Harita hazir. Seed=" + (activeSeed + attempt) +
                       " deneme=" + (attempt + 1) +

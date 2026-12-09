@@ -23,6 +23,10 @@ namespace Frontline.EditorTools
         [MenuItem("Frontline/Sandbox Sahnesini Uret")]
         public static void BuildScene()
         {
+            // 3D dunya (9 Aralik 2026): URP + paylasilan malzemeler hazir olmali.
+            FrontlineRenderSetup.Ensure();
+            Frontline3DPrefabBuilder.EnsureMaterials();
+
             var scene = EditorSceneManager.NewScene(
                 NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -78,6 +82,29 @@ namespace Frontline.EditorTools
             camera.nearClipPlane = mapCamera.nearClip;
             camera.farClipPlane = mapCamera.farClip;
 
+            // ── Isik, sis, gokyuzu (3D dunya, Asama 3) ─────────────
+            // Tek ana isik KUZEYBATIDAN (spec 4): isik kaynagi sol-ust-ustte,
+            // yani dogrultusu +x, -y, +z (z asagi). Yumusak golge kapali
+            // (mobil), tek cascade (URP ayari FrontlineRenderSetup'ta).
+            var sunGo = new GameObject("Sun");
+            var sun = sunGo.AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.color = new Color(1f, 0.97f, 0.9f);
+            sun.intensity = 1f;
+            sun.shadows = LightShadows.Hard;
+            sun.shadowStrength = 0.85f;
+            sunGo.transform.rotation = Quaternion.LookRotation(
+                new Vector3(0.45f, -0.45f, 0.8f).normalized, Vector3.back);
+
+            // Sis ufku gizler (kamera far 90); gokyuzu rengi sisle ayni.
+            Color haze = new Color(0.66f, 0.80f, 0.86f);
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = haze;
+            RenderSettings.fogStartDistance = 36f;
+            RenderSettings.fogEndDistance = 78f;
+            camera.backgroundColor = haze;
+
             // ── Dunya ───────────────────────────────────────────────
             var worldGo = new GameObject("Battlefield");
             var world = worldGo.AddComponent<Battlefield>();
@@ -86,6 +113,16 @@ namespace Frontline.EditorTools
             mapCamera.targetCamera = camera;
 
             // ── Gorunum ─────────────────────────────────────────────
+            // 3D arazi: tek prosedurel mesh. Altindaki GridTiles YEDEKTE:
+            // BattlefieldViewBinder arazi aktifken onu kapatir, TerrainView
+            // devre disi birakilirsa eski sprite zemin yeniden devreye girer.
+            var terrainGo = new GameObject("TerrainView");
+            var terrain = terrainGo.AddComponent<TerrainView>();
+            terrain.terrainMaterial = AssetDatabase.LoadAssetAtPath<Material>(
+                Frontline3DPrefabBuilder.TerrainMaterialPath);
+            terrain.waterMaterial = AssetDatabase.LoadAssetAtPath<Material>(
+                Frontline3DPrefabBuilder.WaterMaterialPath);
+
             var tilesGo = new GameObject("GridTiles");
             tilesGo.AddComponent<SpriteRenderer>();
             var tiles = tilesGo.AddComponent<GridTileRenderer>();
@@ -253,6 +290,7 @@ namespace Frontline.EditorTools
             var binderGo = new GameObject("BattlefieldViewBinder");
             var binder = binderGo.AddComponent<BattlefieldViewBinder>();
             binder.world = world;
+            binder.terrain = terrain;
             binder.tiles = tiles;
             binder.overlay = overlay;
             binder.targetCamera = camera;
