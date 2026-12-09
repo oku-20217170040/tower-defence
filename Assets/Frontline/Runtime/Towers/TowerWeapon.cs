@@ -360,6 +360,8 @@ namespace Frontline.Runtime
 
             float radius = blastRadius * world.Space.CellSize;
             DamageInRadius(world, center, radius, shellDamage);
+            AudioManager.Instance.PlaySfx(AudioManager.Explosion);
+            ScreenShake.Kick(ScreenShake.ExplosionKick);
 
             if (impactPrefab != null)
                 View3D.SpawnFx(impactPrefab, View3D.Up(center, 0.25f),
@@ -553,9 +555,7 @@ namespace Frontline.Runtime
             switch (kind)
             {
                 case TowerKind.Ambush: clip = AudioManager.TowerFireMg; break;
-                // Topcu icin ayri bir ses klibi henuz yok; keskin nisanci
-                // klibi (tek, agir patlama) en yakin karsilik.
-                case TowerKind.Battery: clip = AudioManager.TowerFireSniper; break;
+                case TowerKind.Battery: clip = AudioManager.TowerFireCannon; break;
                 case TowerKind.Beam: clip = AudioManager.TowerFireSniper; break;
                 default: clip = null; break;
             }

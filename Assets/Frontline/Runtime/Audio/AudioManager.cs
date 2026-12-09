@@ -30,6 +30,10 @@ namespace Frontline.Runtime.Audio
         public const string Victory = "victory";
         public const string Defeat = "defeat";
         public const string Music = "music_loop";
+        public const string Explosion = "explosion";
+        public const string TowerUpgrade = "tower_upgrade";
+        public const string TowerSell = "tower_sell";
+        public const string BaseHit = "base_hit";
 
         private static AudioManager instance;
         public static AudioManager Instance

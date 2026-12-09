@@ -27,6 +27,13 @@ namespace Frontline.Runtime
         private SpriteRenderer spriteRenderer;
         private Color baseColor;
 
+        // Vurus geri bildirimi: hasar BIRIKIR, hedef basina ~0,35 sn'de bir
+        // sayi cikar (makineli tufek her kare hasar vurur; her biri sayi olsa
+        // ekran dolar). Olumde kalan birikim hemen gosterilir.
+        private const float NumberInterval = 0.35f;
+        private float pendingDamage;
+        private float nextNumberTime;
+
         public void Initialize(float maxHp)
         {
             MaxHp = Mathf.Max(1f, maxHp);
@@ -35,6 +42,18 @@ namespace Frontline.Runtime
             agent = GetComponent<UnitAgent>();
             spriteRenderer = GetComponent<SpriteRenderer>();
             if (spriteRenderer != null) baseColor = spriteRenderer.color;
+        }
+
+        private void ShowHitFeedback(float amount)
+        {
+            pendingDamage += amount;
+            bool dying = CurrentHp <= 0f;
+            if (!dying && Time.time < nextNumberTime) return;
+
+            DamageNumber.Spawn(transform.position, Mathf.Max(1, Mathf.RoundToInt(pendingDamage)), dying);
+            ScreenShake.Kick(dying ? ScreenShake.KillKick : ScreenShake.HitKick);
+            pendingDamage = 0f;
+            nextNumberTime = Time.time + NumberInterval;
         }
 
         public void TakeDamage(float amount)
@@ -47,6 +66,7 @@ namespace Frontline.Runtime
             if (agent != null) amount *= agent.DamageTakenMultiplier;
 
             CurrentHp -= amount;
+            ShowHitFeedback(amount);
 
             // Hasar gorsel olarak okunmali; yoksa oyuncu tuzagin ise yarayip
             // yaramadigini goremez. Birlik yaralandikca kararir.

@@ -288,6 +288,9 @@ namespace Frontline.Runtime
 
             flashTimer = flashSeconds;
             shakeTimer = shakeSeconds;
+            ScreenShake.Kick(ScreenShake.BaseHitKick);
+            Frontline.Runtime.Audio.AudioManager.Instance.PlaySfx(
+                Frontline.Runtime.Audio.AudioManager.BaseHit);
 
             if (castle != null)
             {

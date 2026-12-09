@@ -95,6 +95,11 @@ namespace Frontline.Runtime
         /// <summary>Perspektif modda yaw (derece).</summary>
         public float Yaw => yaw;
 
+        // Ekran sarsintisi (ScreenShake): odak/sinir hesabi bozulmasin diye
+        // ofset taban konumun USTUNE, her karenin sonunda uygulanir.
+        private Vector3 basePosition;
+        private Vector3 shakeApplied;
+
         private static readonly int NoFogId = Shader.PropertyToID("_FL_NoFog");
 
         private float targetSize;
@@ -340,6 +345,19 @@ namespace Frontline.Runtime
             ApplyZoomSmoothing();
         }
 
+        private void LateUpdate()
+        {
+            if (!perspective || targetCamera == null) return;
+
+            Vector2 o = ScreenShake.Step(Time.unscaledDeltaTime, Time.unscaledTime);
+            Vector3 want = transform.right * o.x + transform.up * o.y;
+            if (want == Vector3.zero && shakeApplied == Vector3.zero) return;
+
+            // Onceki sarsintiyi geri al, yenisini uygula.
+            transform.position = transform.position - shakeApplied + want;
+            shakeApplied = want;
+        }
+
         private void HandleDragAndWheel()
         {
             pinchStartDistance = 0f;
@@ -533,8 +551,8 @@ namespace Frontline.Runtime
             focus = CameraRigMath.ClampFocusRotated(desired, map, yaw, near, far, halfWidth,
                                                     overshootCells * cell);
 
-            transform.SetPositionAndRotation(CameraRigMath.Position(focus, pitch, yaw, distance),
-                                             CameraRigMath.Rotation(pitch, yaw));
+            basePosition = CameraRigMath.Position(focus, pitch, yaw, distance);
+            transform.SetPositionAndRotation(basePosition + shakeApplied, CameraRigMath.Rotation(pitch, yaw));
             UpdateAtmosphere();
         }
 

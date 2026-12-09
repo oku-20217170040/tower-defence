@@ -114,6 +114,7 @@ namespace Frontline.Runtime.UI
             BuildTopBand();
             BuildBottomBand();
             BuildResultLabel(root);
+            FirstHint.Create(root);
 
             ApplyLayout();
         }

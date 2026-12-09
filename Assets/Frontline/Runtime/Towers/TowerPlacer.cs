@@ -238,6 +238,8 @@ namespace Frontline.Runtime
             if (tower.Upgrade())
             {
                 tower.RecordSpend(cost);
+                Frontline.Runtime.Audio.AudioManager.Instance.PlaySfx(
+                    Frontline.Runtime.Audio.AudioManager.TowerUpgrade);
                 return true;
             }
 
@@ -259,6 +261,8 @@ namespace Frontline.Runtime
 
             int refund = tower.SellValue();
             economy.Economy.Refund(refund);
+            Frontline.Runtime.Audio.AudioManager.Instance.PlaySfx(
+                Frontline.Runtime.Audio.AudioManager.TowerSell);
 
             Destroy(tower.gameObject);
             return true;
