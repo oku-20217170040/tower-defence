@@ -16,8 +16,12 @@ yeniden modelleme, ana dosyayı açıp üzerinden devam et.**
 | `scenery.py` | Ağaç, kaya, krater, dağ (2.5D sprite). `build_3d()` → `nature.py`. |
 | `nature.py` | **3D** doğa: 3 ağaç, 3 kaya, 3 çalı, 3 çiçek, 2 çimen, 3 dağ, 2 uçurum, 2 krater (FBX). |
 | `probe.py` | `AxisProbe`: Blender→Unity eksen testi modeli (FBX). |
-| `palette_data.py` | Palet + `TEX_ORDER` (32 hücre). bpy'siz; tek kaynak. |
-| `palette_tex.py` | Sistem Python'u + PIL: `out3d/palette.png`, `palette_snow.png`. |
+| `palette_data.py` | Palet + `TEX_ORDER` (**64 hücre**, v2). bpy'siz; tek kaynak. |
+| `palette_tex.py` | Sistem Python'u + PIL: `out3d_v2/palette.png`, `palette_snow.png` (64x1; aynısı `out3d/` altına da) + spec 2.4 kontrol testi. |
+| `build_v2.py` | **v2 toplu üretim**: `run(["nature","fx","units","towers_v2","base","scene"], preview_dir=...)`. |
+| `base_v2.py` | **Üs v2 "Vadi Karakolu"** (at nalı karakol, parmaklıklı kapı). `base.py` (2D + eski 3D) dokunulmadı. |
+| `tower_v2.py` | **Kule v2**: 5 mevzi kaidesi + yeniden boyanmış taretler + kule gövdesi (boy 0,9/1,1/1,3). |
+| `scene_check.py` | Kontrol sahnesi (üs+kuleler+birlikler, oyun kamerası ve 3/4). |
 | `fx.py` | Mermi, namlu çakması, isabet, toz patlaması (2D). `build_3d()` → 10 efekt FBX (3D). |
 | `base.py` | Üs: 2.5D, tek kapılı kale + halka yol (iki katman, eğik kamera). |
 | `ui.py` | Düğme, ikonlar, menzil halkası, hedef işareti, yıldız. Sistem Python'u + PIL. |
@@ -73,7 +77,7 @@ yeniden kurarlar, başka asset'lere dokunmazlar.
 | İsabet patlamaları | `FX_fx_{battery,ambush,beam}_impact` | `Sprites/Frontline/fx_*_impact.png` | `fx.py` | `out3d/fx/impact_burst.fbx` |
 | Toz patlaması | `FX_fx_scenery_burst` | `Sprites/Frontline/fx_scenery_burst.png` | `fx.py` | `out3d/fx/dust_cloud.fbx` |
 | Birlikler (7 tür) | `UN_infantry`, `UN_scout`, `UN_soldier`, `UN_blind`, `UN_brood`, `UN_queen`, `UN_flyer` | `Sprites/Frontline/u_*.png` | `units.py` | `out3d/units/{infantry,scout,soldier,blind,brood,queen,flyer}.fbx` (`U3_*`, UV1 yürüyüş) |
-| Üs (yapı + zemin) | `BS_home`, `BS_home_ground` | `Sprites/Frontline/home_base.png`, `home_base_ground.png` | `base.py` | `out3d/base/home_castle.fbx` (+`Door`), `home_gate_leaf.fbx` (menteşe origin), `home_ground.fbx` |
+| Üs (yapı + zemin) | `BS_home`, `BS_home_ground` (2D); `B2_castle`, `B2_portcullis`, `B2_ground` (v2) | `Sprites/Frontline/home_base.png`, `home_base_ground.png` (2D) | `base.py` (2D) / `base_v2.py` (3D v2) | v2: `out3d_v2/base/home_castle.fbx` (+`Door`,`Portcullis`,`FlagTop`,`Smoke0/1/2`,`HitFx`), `home_portcullis.fbx` (origin alt orta), `home_ground.fbx`. Eski: `out3d/base/` |
 | Arayüz ve işaretler | (Blender'da değil) | `Resources/UI/*.png`, `Sprites/Frontline/fx_range_ring.png`, `fx_focus_marker.png`, `fx_star.png` | `ui.py` | — |
 | Zemin döşemeleri | (Blender'da değil) | `Sprites/Frontline/tile_*.png` | `tiles.py` | — (arazi shader'ı) |
 | Efekt (yalnız 3D) | `F3_*` | — | `fx.py` | `out3d/fx/crater_flame.fbx`, `range_ring.fbx`, `slow_dome.fbx`, `radar_wave.fbx` |
@@ -172,3 +176,24 @@ Kontursuz (`outline=0`, yalnız Col alfa 1). Origin = dönme/ölçek merkezi (ze
 `muzzle_flash` çapraz kart: yatay (XY) + dikey (YZ), 3 katman (turuncu/sarı/beyaz).
 Renk: foe_eye (turuncu), hazard/flower_b (sarı), flower_a (kırmızı), snow, water, stone_light.
 `fl.preview(..., lifts=, zoom=)` parametreleri eklendi (merkezli efektleri kaldırıp yakınlaştırır).
+
+
+## v2 - Görsel yön "Vadi Karakolu" (spec 2026-12-10-gorsel-yon.md)
+
+Çıktı: `tools/blender/out3d_v2/<grup>/` (eski `out3d/` **silinmedi**, yalnız palet dosyası 64 hücreye güncellendi).
+Hepsi `build_v2.run([...])` ile; modüller her çağrıda yeniden yüklenir. `FL_OUT3D` ortam değişkeni çıktı kökünü değiştirir.
+
+- **Palet**: 64 hücre (0-31 eski sıra, yeni değerler; 32-47 yeni anahtarlar: foe_light, foe_glow, roof, roof_dark,
+  timber, timber_dark, canvas, sandbag, plaster, cobble, fire_core/mid/out, smoke, cold_mid, banner; 48-63 RESERVED magenta).
+  `u = (i + 0.5) / 64`. `python palette_tex.py` kontrol kurallarını (grass S, grass/olive, dirt-foe, fire_core en parlak) çalıştırır.
+  Spec'ten tek sapma: `flower_b #e5c24c` (spec `#e8c74f` L* > 80 kuralını bozuyordu).
+- **Üs** (`base_v2.py`): `home_castle` 3390 üç., `home_portcullis` 260, `home_ground` 581 (toplam 4231). 14 parça (höyük, kuzey/yan sur,
+  güney kum torbası+palisat, 2 kapı kulesi, kapı evi + kemerli 0,72x0,95 geçit, iç kale, bayrak, avlu sahnesi, parmaklık, halka yol,
+  rampa, dekor). İç kale (-0,42,-0,18)'e kaydırıldı (spec 0,-0,20): merkezdeyken oyun kamerasında kapıyı tamamen gizliyordu.
+  Boş objeler: Door (0,1,0), Portcullis (0,0.97,0), FlagTop, Smoke0/1/2, HitFx. `BaseGateGeometry.cs` değişmez (Door, Inside y 0,62, yol elipsi uyumlu).
+- **Kuleler** (`tower_v2.py`): kaide z 0..0,36 (Mount 0,36): mg kum torbası halkası, cn taş-toprak tabya, sn ahşap gözetleme, tm menhir halkası,
+  rd ahşap direk+çadır. Taretler eski üreticilerden, hazard/cıvata silinmiş, yeniden boyanmış, her seviyeye kule gövdesi (toplam boy 0,9/1,1/1,3).
+- **Birlikler**: yeni foe/foe_dark/foe_light/foe_glow, göz turuncu, ana gövdeler pahlı, plate->foe_dark, kapsüller foe_light. UV1 şeması aynen.
+- **UV1 rüzgâr**: UV1.x = 5 bayrak, 6 çadır kanvası; UV1.y = bağlantı z. (birlik şeması 0-4.)
+- Dağ/uçurum kontursuz (3 derinlik katmanı + çam kümesi); efektler yeni renk + `death_spark.fbx`.
+- Önizlemeler: `tools/blender/previews_v2/`.

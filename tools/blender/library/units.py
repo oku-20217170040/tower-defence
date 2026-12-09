@@ -256,7 +256,7 @@ def infantry3(c):
     _leg(c, t + "_lb", 0.09, 0.0, 0.13, 0.10, 0.12, "foe_dark", "tread", UV1_LEG_B)
     _cyl(c, t + "_torso", 0.17, 0.25, (0, 0.0, 0.265), "foe", verts=8, radius2=0.14)
     _box(c, t + "_belt", (0.31, 0.27, 0.035), (0, 0.0, 0.165), "foe_dark")
-    _box(c, t + "_pack", (0.20, 0.09, 0.17), (0, 0.15, 0.30), "plate")
+    _box(c, t + "_pack", (0.20, 0.09, 0.17), (0, 0.15, 0.30), "plate", bevel=0.02)
     _blob(c, t + "_head", 0.14, (0, -0.02, 0.43), "foe_light", scale=(1.1, 1.0, 0.82))
     _box(c, t + "_visor", (0.22, 0.06, 0.07), (0, -0.115, 0.435), "foe_dark")
     _eye3(c, t + "_eye", (0, -0.15, 0.435), r=0.04, ring=False)
@@ -276,7 +276,7 @@ def scout3(c):
          foot_w=1.5, foot_d=2.0)
     _cyl(c, t + "_hull", 0.30, 0.12, (0, 0.02, 0.33), "foe", verts=3, smooth=False,
          rot=(0, 0, math.radians(180)))
-    _box(c, t + "_tail", (0.26, 0.15, 0.10), (0, 0.22, 0.33), "foe_dark")
+    _box(c, t + "_tail", (0.26, 0.15, 0.10), (0, 0.22, 0.33), "foe_dark", bevel=0.03)
     _box(c, t + "_spine", (0.05, 0.40, 0.03), (0, 0.03, 0.405), "foe_light")
     _eye3(c, t + "_eye", (0, -0.17, 0.35), r=0.035, ring=False)
     for i, x in enumerate((-0.09, 0.09)):
@@ -293,10 +293,10 @@ def soldier3(c):
          foot_w=1.2, foot_d=1.3)
     _leg(c, t + "_lb", 0.19, 0.02, 0.17, 0.17, 0.22, "plate", "tread", UV1_LEG_B,
          foot_w=1.2, foot_d=1.3)
-    _box(c, t + "_hull", (0.46, 0.46, 0.17), (0, 0.03, 0.27), "foe")
-    _box(c, t + "_glacis", (0.38, 0.09, 0.12), (0, -0.22, 0.26), "foe_dark")
+    _box(c, t + "_hull", (0.46, 0.46, 0.17), (0, 0.03, 0.27), "foe", bevel=0.05)
+    _box(c, t + "_glacis", (0.38, 0.09, 0.12), (0, -0.22, 0.26), "foe_dark", bevel=0.03)
     for i, x in enumerate((-0.265, 0.265)):
-        _box(c, "%s_pauld%d" % (t, i), (0.10, 0.28, 0.10), (x, 0.03, 0.38), "plate_light")
+        _box(c, "%s_pauld%d" % (t, i), (0.10, 0.28, 0.10), (x, 0.03, 0.38), "plate_light", bevel=0.03)
     _cyl(c, t + "_turret", 0.17, 0.10, (0, 0.08, 0.405), "foe_light", verts=8, smooth=False,
          rot=(0, 0, math.radians(22.5)))
     _cyl(c, t + "_gun", 0.045, 0.28, (0, -0.17, 0.41), "tread", verts=8, rot=fl.along_y())
@@ -311,15 +311,15 @@ def blind3(c):
         for j, y in enumerate((-0.11, 0.12)):
             _leg(c, "%s_l%d%d" % (t, i, j), x, y, 0.13, 0.09, 0.11, "foe_dark", "tread",
                  UV1_LEG_A if (i + j) % 2 == 0 else UV1_LEG_B)
-    _box(c, t + "_hull", (0.46, 0.50, 0.17), (0, 0.02, 0.22), "plate")
-    _box(c, t + "_roof", (0.34, 0.38, 0.05), (0, 0.04, 0.33), "plate_light")
+    _box(c, t + "_hull", (0.46, 0.50, 0.17), (0, 0.02, 0.22), "plate", bevel=0.05)
+    _box(c, t + "_roof", (0.34, 0.38, 0.05), (0, 0.04, 0.33), "plate_light", bevel=0.02)
     for i, a in enumerate((35.0, -35.0)):
         _box(c, "%s_x%d" % (t, i), (0.36, 0.045, 0.012), (0, 0.04, 0.36), "foe_dark",
              rot=(0, 0, math.radians(a)))
     for i, x in enumerate((-0.16, 0.16)):
         _box(c, "%s_arm%d" % (t, i), (0.06, 0.15, 0.06), (x, -0.27, 0.19), "tread",
              UV1_ARM, 0.20)
-    _box(c, t + "_blade", (0.58, 0.07, 0.15), (0, -0.33, 0.13), "foe", UV1_ARM, 0.20)
+    _box(c, t + "_blade", (0.58, 0.07, 0.15), (0, -0.33, 0.13), "foe", UV1_ARM, 0.20, bevel=0.025)
     _box(c, t + "_edge", (0.58, 0.05, 0.035), (0, -0.355, 0.065), "foe_dark", UV1_ARM, 0.20)
 
 
@@ -335,8 +335,10 @@ def brood3(c):
     _box(c, t + "_rack", (0.28, 0.36, 0.03), (0, 0.09, 0.405), "foe_dark")
     pods = ((-0.075, -0.02), (0.075, -0.02), (-0.075, 0.16), (0.075, 0.16))
     for i, (x, y) in enumerate(pods):
-        _cyl(c, "%s_pod%d" % (t, i), 0.075, 0.15, (x, y, 0.495), "pod", verts=6,
+        _cyl(c, "%s_pod%d" % (t, i), 0.075, 0.13, (x, y, 0.485), "pod", verts=6,
              radius2=0.04, pid=UV1_WING, hinge=0.42)
+        _cyl(c, "%s_podcap%d" % (t, i), 0.026, 0.012, (x, y, 0.556), "foe_eye", verts=6,
+             pid=UV1_WING, hinge=0.42)
 
 
 def queen3(c):
@@ -350,8 +352,8 @@ def queen3(c):
     _blob(c, t + "_abd", 0.40, (0, 0.10, 0.42), "foe", scale=(1.0, 1.05, 0.80), subdiv=2)
     _blob(c, t + "_thorax", 0.26, (0, -0.18, 0.46), "foe_light", scale=(1.1, 1.0, 0.85))
     _cyl(c, t + "_deck", 0.30, 0.05, (0, 0.10, 0.72), "foe_dark", verts=8, smooth=False)
-    _blob(c, t + "_dome", 0.17, (0, 0.10, 0.76), "foe_eye", scale=(1, 1, 0.7))
-    _cyl(c, t + "_core", 0.06, 0.03, (0, 0.10, 0.86), "foe_glow", verts=8)
+    _blob(c, t + "_dome", 0.17, (0, 0.10, 0.76), "foe_glow", scale=(1, 1, 0.7))
+    _cyl(c, t + "_core", 0.06, 0.03, (0, 0.10, 0.86), "foe_eye", verts=8)
     for i in range(5):                                   # tac: bes sivri
         a = math.radians(90 + 72 * i + 36)
         x, y = 0.26 * math.cos(a), 0.10 + 0.26 * math.sin(a)
@@ -384,13 +386,13 @@ def flyer3(c):
 
 # (ad, uretici, ucgen tavani, yukseklik tavani)
 UNITS3D = [
-    ("infantry", infantry3, 600, 0.6),
-    ("scout",    scout3,    600, 0.6),
-    ("soldier",  soldier3,  600, 0.6),
-    ("blind",    blind3,    600, 0.6),
-    ("brood",    brood3,    600, 0.6),
-    ("queen",    queen3,    1500, 1.0),
-    ("flyer",    flyer3,    600, 0.6),
+    ("infantry", infantry3, 800, 0.6),
+    ("scout",    scout3,    800, 0.6),
+    ("soldier",  soldier3,  900, 0.6),
+    ("blind",    blind3,    800, 0.6),
+    ("brood",    brood3,    800, 0.6),
+    ("queen",    queen3,    1800, 1.0),
+    ("flyer",    flyer3,    700, 0.6),
 ]
 LAST_FINALS = []
 FOOT_CAP = {"queen": 1.1}   # tum diger birlikler 0.7
