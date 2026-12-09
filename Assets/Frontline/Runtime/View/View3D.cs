@@ -169,4 +169,71 @@ namespace Frontline.Runtime
             if (cam != null) transform.rotation = cam.transform.rotation;
         }
     }
+
+    /// <summary>
+    /// 3D birligin gorsel cocugunu arazi yuksekligine oturtur ve adim
+    /// zipligi / suzulme ekler (spec 4, 6). Mantik koku (z = 0) dokunulmaz;
+    /// yukseklik YALNIZCA bu cocukta (altin kural).
+    /// </summary>
+    public sealed class UnitView3D : MonoBehaviour
+    {
+        public Transform model;
+        public bool flyer;
+
+        private Battlefield world;
+        private Vector3 lastPos;
+        private float travelled;
+        private float hover;
+
+        public GameObject Model { get { return model != null ? model.gameObject : null; } }
+
+        public void Bind(Battlefield world, Transform model, bool flyer)
+        {
+            this.world = world;
+            this.model = model;
+            this.flyer = flyer;
+            lastPos = transform.position;
+            hover = Random.value * 6.28f;
+
+            // Ucan birlik: yere sabit blob golge (yukseklik okunur).
+            if (flyer)
+            {
+                var go = new GameObject("BlobShadow");
+                go.transform.SetParent(transform, false);
+                float sc = transform.lossyScale.x;
+                go.transform.localPosition = new Vector3(0f, 0f, -0.03f / Mathf.Max(0.0001f, sc));
+                var sr = go.AddComponent<SpriteRenderer>();
+                sr.sprite = PrimitiveSprites.Circle();
+                sr.color = new Color(0.05f, 0.07f, 0.05f, 0.32f);
+                sr.sortingOrder = 3;
+                float size = sr.sprite.bounds.size.x;
+                float target = 0.6f / Mathf.Max(0.0001f, sc);
+                go.transform.localScale = new Vector3(target / size, target / size, 1f);
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (model == null) return;
+
+            Vector3 pos = transform.position;
+            travelled += (pos - lastPos).magnitude;
+            lastPos = pos;
+
+            float ground = world != null && world.Heights != null
+                ? world.Heights.HeightAt(pos.x, pos.y) : 0f;
+
+            // Adim zipligi: yururken her adimda hafif yukselir (yurume
+            // fazi shader'inkiyle ayni sikliktadir).
+            float bob = flyer
+                ? 0.05f * Mathf.Sin(Time.time * 3.2f + hover)
+                : 0.035f * Mathf.Abs(Mathf.Sin(travelled * 11.5f * 0.5f));
+
+            float s = transform.lossyScale.z;
+            if (s < 0.0001f) s = 1f;
+            Vector3 lp = model.localPosition;
+            lp.z = -(ground + bob) / s;
+            model.localPosition = lp;
+        }
+    }
 }

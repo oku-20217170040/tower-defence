@@ -364,11 +364,22 @@ namespace Frontline.Runtime
         /// </summary>
         private void LeaveEntryVisual()
         {
-            var sprite = GetComponent<SpriteRenderer>();
-            if (sprite == null) return;
-
             var view = FindFirstObjectByType<HomeBaseView>();
             if (view == null) return;
+
+            // 3D: modelin kopyasi kapidan iceri suzulup kaybolur.
+            var view3D = GetComponent<UnitView3D>();
+            if (view3D != null)
+            {
+                Vector2 inside = IsApproachingGate
+                    ? GateInsideWorld()
+                    : world.Space.CellToWorld(world.BaseCell);
+                BaseEntry.Spawn3D(view3D.Model, transform, inside);
+                return;
+            }
+
+            var sprite = GetComponent<SpriteRenderer>();
+            if (sprite == null) return;
 
             // Kapidan giren birlik kapinin ICINE suzulur (yapinin altinda
             // kaybolur); eski davranista us hucresine cekiliyordu.
@@ -395,7 +406,14 @@ namespace Frontline.Runtime
                 world.Recon.WeakenTrail(visited, weakenOnDeath * profile.WeakenMultiplier);
             world.UnregisterUnit(this);
 
-            // Olum ACIK renkte soner.
+            // Olum ACIK renkte soner. 3D: kivilcim modeli (yoksa sprite puf).
+            ArtLibrary art3 = ArtLibrary.Instance;
+            if (GetComponent<UnitView3D>() != null && art3 != null && art3.deathPrefab != null)
+            {
+                View3D.SpawnFx(art3.deathPrefab, transform.position + Vector3.back * 0.25f,
+                               Quaternion.identity, world.Space.CellSize, 0.3f, FxProp.Mode.PuffAndShrink);
+            }
+            else
             DeathPuff.Spawn(transform.position, new Color(1f, 0.95f, 0.8f, 0.9f),
                             world.Space.CellSize * 0.7f, 25);
 

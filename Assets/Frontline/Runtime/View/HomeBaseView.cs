@@ -72,6 +72,18 @@ namespace Frontline.Runtime
         private int lastHp = int.MinValue;
         private float worldScale = 1f;
 
+        // 3D yolu (ArtLibrary.basePrefab): kale modeli + zemin + kapi parmakligi.
+        private GameObject castle;
+        private GameObject ground3D;
+        private Transform portcullis;
+        private Transform hitFx;
+        private Vector3 portcullisRest;
+        private float gateClock = -1f;
+        private ArtLibrary art3D;
+
+        /// <summary>3D us gorseli aktif mi.</summary>
+        public bool Is3D { get { return castle != null; } }
+
         private void Awake()
         {
             if (world == null) world = FindFirstObjectByType<Battlefield>();
@@ -97,6 +109,13 @@ namespace Frontline.Runtime
 
             if (scale <= 0f) scale = 2.2f;
 
+            art3D = art;
+            if (art != null && art.basePrefab != null)
+            {
+                Build3D(art);
+                sprite = null;
+            }
+
             spriteRenderer.sprite = sprite;
             spriteRenderer.color = baseColor;
             spriteRenderer.sortingOrder = sortingOrder;
@@ -104,7 +123,11 @@ namespace Frontline.Runtime
 
             // Zemin katmani AYRI bir nesnedir (cocuk degil): us vurulunca
             // yapi sarsilir ama yol sarsilmamali.
-            if (groundSprite != null)
+            if (castle != null)
+            {
+                // 3D zemin Build3D'de kuruldu.
+            }
+            else if (groundSprite != null)
             {
                 var groundGo = new GameObject("HomeBaseGround");
                 groundGo.transform.SetParent(transform.parent, false);
@@ -138,10 +161,72 @@ namespace Frontline.Runtime
             }
         }
 
+        private void Build3D(ArtLibrary art)
+        {
+            castle = View3D.Attach(art.basePrefab, transform, "Castle");
+
+            Transform p = View3D.FindByPrefix(castle.transform, "Portcullis");
+            if (p != null)
+            {
+                portcullis = p;
+                if (art.basePortcullisPrefab != null)
+                    View3D.Attach(art.basePortcullisPrefab, p, "PortcullisModel");
+                portcullisRest = p.localPosition;
+            }
+            hitFx = View3D.FindByPrefix(castle.transform, "HitFx");
+
+            if (art.baseGroundPrefab != null)
+            {
+                ground3D = Object.Instantiate(art.baseGroundPrefab, transform.parent);
+                ground3D.name = "HomeBaseGround3D";
+            }
+        }
+
+        /// <summary>
+        /// Kapi parmakligini kaldirir (birlik giriyor): 0,15 sn yukari,
+        /// bekle, 0,2 sn asagi. 3D disinda bir sey yapmaz.
+        /// </summary>
+        public void OpenGate()
+        {
+            if (portcullis != null) gateClock = 0f;
+        }
+
+        private void UpdateGate()
+        {
+            if (portcullis == null || gateClock < 0f) return;
+            gateClock += Time.deltaTime;
+            const float up = 0.15f, hold = 0.35f, down = 0.2f;
+            float k;
+            if (gateClock < up) k = gateClock / up;
+            else if (gateClock < up + hold) k = 1f;
+            else if (gateClock < up + hold + down) k = 1f - (gateClock - up - hold) / down;
+            else { k = 0f; gateClock = -1f; }
+            portcullis.localPosition = portcullisRest + new Vector3(0f, 0f, -0.42f * k);
+        }
+
         /// <summary>Us, haritanin us hucresine oturur.</summary>
         private void Place()
         {
             if (world == null || world.Grid == null) return;
+
+            if (castle != null)
+            {
+                // 3D: model merkezi us hucresinin CenterUp (1,2) hucre ustunde;
+                // kapi (Door) BaseGateGeometry.Door ile ayni noktaya duser.
+                float cell = world.Space.CellSize;
+                anchor = world.Space.CellToWorld(world.BaseCell)
+                         + Vector2.up * (BaseGateGeometry.CenterUp * cell);
+                transform.position = anchor;
+                worldScale = cell;
+                transform.localScale = new Vector3(cell, cell, cell);
+                if (ground3D != null)
+                {
+                    ground3D.transform.position = anchor;
+                    ground3D.transform.localScale = new Vector3(cell, cell, cell);
+                }
+                ClearReservedScenery();
+                return;
+            }
 
             anchor = world.Space.CellToWorld(world.BaseCell)
                      + Vector2.up * (verticalOffset * world.Space.CellSize);
@@ -204,6 +289,14 @@ namespace Frontline.Runtime
             flashTimer = flashSeconds;
             shakeTimer = shakeSeconds;
 
+            if (castle != null)
+            {
+                Vector3 at = hitFx != null ? hitFx.position : (Vector3)anchor;
+                View3D.SpawnFx(art3D != null ? art3D.hitBurstPrefab : null, at, Quaternion.identity,
+                               worldScale * 0.8f, 0.3f, FxProp.Mode.PuffAndShrink);
+                return;
+            }
+
             // Patlama usun KENARINDA dogar, tam ortasinda degil: birlik
             // cepheden carpar ve efekt cekirdegi ortmemeli.
             Vector2 hitPoint = anchor + new Vector2(
@@ -216,12 +309,34 @@ namespace Frontline.Runtime
         /// <summary>Us dustu: buyuk, yavas, tek bir patlama.</summary>
         private void OnEmptied()
         {
+            if (castle != null)
+            {
+                View3D.SpawnFx(art3D != null ? art3D.hitBurstPrefab : null,
+                               hitFx != null ? hitFx.position : (Vector3)anchor, Quaternion.identity,
+                               worldScale * 2.2f, 0.9f, FxProp.Mode.PuffAndShrink);
+                return;
+            }
+
             FxBurst.Impact(impactSprite, anchor, worldScale * 1.4f,
                            new Color(1f, 0.35f, 0.15f, 1f), 0.9f, sortingOrder + 6);
         }
 
         private void Update()
         {
+            if (castle != null)
+            {
+                UpdateGate();
+                if (shakeTimer > 0f)
+                {
+                    shakeTimer -= Time.deltaTime;
+                    float k3 = Mathf.Clamp01(shakeTimer / shakeSeconds);
+                    float amp3 = shakeAmplitude * worldScale * k3;
+                    transform.position = anchor + new Vector2(Random.Range(-amp3, amp3), Random.Range(-amp3, amp3));
+                }
+                else transform.position = anchor;
+                return;
+            }
+
             if (spriteRenderer == null || sprite == null) return;
             if (world == null || world.Grid == null) return;
 

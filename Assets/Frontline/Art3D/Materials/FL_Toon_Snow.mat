@@ -33,5 +33,6 @@ Material:
     - _BandEdges: {r: 0.3, g: 0.62, b: 0.93, a: 0}
     - _BandLevels: {r: 0.5, g: 0.74, b: 1, a: 1.22}
     - _OutlineColor: {r: 0.10599997, g: 0.11399997, b: 0.12899995, a: 1}
+    - _Walk: {r: 11.5, g: 0.7, b: 20, a: 0.6}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

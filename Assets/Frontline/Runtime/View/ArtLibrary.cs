@@ -154,8 +154,14 @@ namespace Frontline.Runtime
         [Tooltip("3D us kalesi (icinde Door / Portcullis / HitFx / FlagTop bos objeleri).")]
         public GameObject basePrefab;
 
-        [Tooltip("Us kapi kanadi (menteseli acilir).")]
+        [Tooltip("Us kapi parmakligi (Portcullis noktasina baglanir, yukari kalkar).")]
+        public GameObject basePortcullisPrefab;
+
+        [Tooltip("Eski kapi kanadi (kullanilmiyor; geriye uyumluluk).")]
         public GameObject baseGateLeafPrefab;
+
+        [Tooltip("Usun vurulma patlamasi.")]
+        public GameObject hitBurstPrefab;
 
         [Tooltip("Usun zemin katmani (halka yol + kapi rampasi).")]
         public GameObject baseGroundPrefab;

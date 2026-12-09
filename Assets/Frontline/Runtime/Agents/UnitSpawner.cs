@@ -107,6 +107,9 @@ namespace Frontline.Runtime
             return UnitProfile.Infantry();
         }
 
+        [Tooltip("3D birlik modelinin hucreye orani (modeller 1 hucre = 1 birim olculu).")]
+        public float unitModelScale = 1f;
+
         private void SpawnOne(float hpPerUnit, UnitProfile profile)
         {
             var go = new GameObject("Unit");
@@ -155,14 +158,29 @@ namespace Frontline.Runtime
                 color = entry.tint.a > 0f ? entry.tint : Color.white;
             }
 
+            // 3D yolu: prefab varsa sprite yerine model (modeller zaten tur
+            // basina boyutlu: 1 hucre = 1 birim, sprite carpanlari gecmez).
+            GameObject prefab3D = null;
+            if (art != null && art.TryGetUnit(profile.Type, out entry)) prefab3D = entry.prefab;
+            if (prefab3D != null) scale = unitModelScale;
+
             float diameter = world.Space.CellSize * scale;
-            go.transform.localScale = new Vector3(diameter, diameter, 1f);
+            go.transform.localScale = new Vector3(diameter, diameter, prefab3D != null ? diameter : 1f);
             go.name = label;
 
-            var renderer = go.AddComponent<SpriteRenderer>();
-            renderer.sprite = sprite;
-            renderer.color = color;
-            renderer.sortingOrder = sortingOrder;
+            if (prefab3D != null)
+            {
+                GameObject model = View3D.Attach(prefab3D, go.transform, "Model");
+                go.AddComponent<UnitView3D>().Bind(world, model.transform,
+                                                   profile.Type == UnitType.Flyer);
+            }
+            else
+            {
+                var renderer = go.AddComponent<SpriteRenderer>();
+                renderer.sprite = sprite;
+                renderer.color = color;
+                renderer.sortingOrder = sortingOrder;
+            }
 
             var health = go.AddComponent<UnitHealth>();
             var agent = go.AddComponent<UnitAgent>();

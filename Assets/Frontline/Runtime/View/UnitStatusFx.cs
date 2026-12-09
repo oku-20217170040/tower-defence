@@ -55,6 +55,11 @@ namespace Frontline.Runtime
             float unit = body != null && body.sprite != null ? body.sprite.bounds.size.x : 1f;
             float scale = circle > 0.0001f ? unit * 1.15f / circle : 1f;
             go.transform.localScale = new Vector3(scale, scale, 1f);
+
+            // 3D: govde sprite'i yok; los kirmizi isik zemine yatan bir disk
+            // olarak birligin altina duser (zeminin hemen ustunde).
+            if (body == null)
+                go.transform.localPosition = new Vector3(0f, 0f, -0.04f);
         }
 
         private void ResetState()

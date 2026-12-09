@@ -490,6 +490,8 @@ namespace Frontline.EditorTools
 
             art.basePrefab = LoadPrefab("base/home_castle");
             art.baseGateLeafPrefab = LoadPrefab("base/home_gate_leaf");
+            art.basePortcullisPrefab = LoadPrefab("base/home_portcullis");
+            art.hitBurstPrefab = LoadPrefab("fx/impact_burst");
             art.baseGroundPrefab = LoadPrefab("base/home_ground");
             art.dustPrefab = LoadPrefab("fx/dust_cloud");
             art.deathPrefab = LoadPrefab("fx/death_spark");
