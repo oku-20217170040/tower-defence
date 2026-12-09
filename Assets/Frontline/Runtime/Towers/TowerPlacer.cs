@@ -159,10 +159,9 @@ namespace Frontline.Runtime
         {
             if (targetCamera == null) return;
 
-            Vector3 worldPoint = targetCamera.ScreenToWorldPoint(screenPosition);
-
+            // Perspektif kamerada da dogru: ekran isini zeminle kesistirir.
             int cell;
-            if (!world.Space.WorldToCell(worldPoint, out cell))
+            if (!GridPick.ScreenToCell(targetCamera, screenPosition, world.Space, world.Heights, out cell))
                 return;
 
             if (world.Grid.Get(cell) != Frontline.Core.CellKind.BuildStrip)

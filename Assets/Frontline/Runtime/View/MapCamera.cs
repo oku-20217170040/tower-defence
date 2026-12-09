@@ -274,9 +274,12 @@ namespace Frontline.Runtime
 
         private Vector3 ScreenToWorld(Vector3 screen)
         {
-            Vector3 world = targetCamera.ScreenToWorldPoint(screen);
-            world.z = 0f;
-            return world;
+            // Zemin noktasi (z = 0). Perspektif kamerada da dogru: GridPick
+            // ekran isinini zeminle kesistirir.
+            Vector2 ground;
+            if (!GridPick.ScreenToGround(targetCamera, screen, this.world.Heights, out ground))
+                return grabWorld;
+            return new Vector3(ground.x, ground.y, 0f);
         }
 
         /// <summary>Kamerayi harita sinirlari icinde kalacak sekilde tasir.</summary>

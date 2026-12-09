@@ -126,6 +126,12 @@ namespace Frontline.Runtime
         public RoutePathfinder Pathfinder { get; private set; }
         public GridSpace Space { get; private set; }
 
+        /// <summary>
+        /// Arazi yuksekligi (3D dunya, Asama 0: duz). Yalnizca gorunum ve
+        /// dokunma secimi (GridPick) kullanir; oyun mantigi z = 0'da kalir.
+        /// </summary>
+        public TerrainHeightField Heights => TerrainHeightField.Flat;
+
         /// <summary>Haritadaki yikilabilir kaya ve agaclar.</summary>
         public SceneryMap Scenery { get; private set; }
 

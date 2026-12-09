@@ -106,10 +106,8 @@ namespace Frontline.Runtime
         {
             if (targetCamera == null) return;
 
-            Vector3 worldPoint = targetCamera.ScreenToWorldPoint(screenPosition);
-
             int cell;
-            if (!world.Space.WorldToCell(worldPoint, out cell))
+            if (!GridPick.ScreenToCell(targetCamera, screenPosition, world.Space, world.Heights, out cell))
             {
                 // Izgara disina dokunmak da bos yere dokunmak gibi sayilir:
                 // secim varsa kalksin.
