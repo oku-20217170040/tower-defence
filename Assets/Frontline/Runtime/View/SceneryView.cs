@@ -54,7 +54,11 @@ namespace Frontline.Runtime
 
         [Tooltip("Dag gorselinin hucreye orani. 1,15 -> 0,75 (11 Aralik): 3,8 hucre " +
                  "genisligindeki daglar ust uste binip us ve kuleleri ortuyordu.")]
-        public float mountainScale = 0.75f;
+        public float mountainScale = 0.5f;
+
+        [Tooltip("Harita DISINDAKI etek dagi olcegi ve halka sayisi.")]
+        public float skirtScale = 0.9f;
+        public int skirtRings = 2;
 
         [Header("Dekor (yikilmaz)")]
         [Tooltip("Kurulum seridi hucresinde dekor tutami olasiligi.")]
@@ -82,7 +86,7 @@ namespace Frontline.Runtime
 
         [Header("Boyut")]
         [Tooltip("Ortunun hucreye orani. 1 = hucreyi tam doldurur.")]
-        public float sceneryScale = 0.9f;
+        public float sceneryScale = 0.65f;
 
         [Tooltip("Cukurun hucreye orani. Ortuden kucuk olmali ki fark edilsin.")]
         public float craterScale = 0.75f;
@@ -122,9 +126,13 @@ namespace Frontline.Runtime
         /// </summary>
         private Transform Create3D(string name, int cell, GameObject prefab, float scale, bool fit)
         {
+            return Create3DAt(name, cell, world.Space.CellToWorld(cell), prefab, scale, fit);
+        }
+
+        private Transform Create3DAt(string name, int cell, Vector2 pos, GameObject prefab, float scale, bool fit)
+        {
             var go = new GameObject(name + " " + cell);
             go.transform.SetParent(root, false);
-            Vector2 pos = world.Space.CellToWorld(cell);
             go.transform.position = pos;
 
             GameObject model = View3D.Attach(prefab, go.transform, "Model");
@@ -321,6 +329,7 @@ namespace Frontline.Runtime
                     if (world.Grid.Get(i) != CellKind.Blocked) continue;
                     Create3D("Mountain", i, Pick(art.mountainPrefabs, i), mountainScale, false);
                 }
+                SpawnSkirtMountains(art);
                 root = keep;
                 StaticBatchingUtility.Combine(mroot.gameObject);
                 return;
@@ -335,6 +344,51 @@ namespace Frontline.Runtime
                 Create("Mountain", i, mountainSprite, Color.white,
                        mountainScale, mountainSortingOrder);
             }
+        }
+
+        /// <summary>
+        /// Harita kenarinin DISINA (etek) buyuk daglar koyar: dag orada durur,
+        /// kurulum seridi ve koridorlar temiz okunur. Hucre disi oldugu icin
+        /// oyun mantigina dokunmaz.
+        /// </summary>
+        private void SpawnSkirtMountains(ArtLibrary art)
+        {
+            BattleGrid grid = world.Grid;
+            float cs = world.Space.CellSize;
+            Vector2 o = world.Space.CellToWorld(grid.Index(0, 0));
+            Vector2 dx = world.Space.CellToWorld(grid.Index(1, 0)) - o;
+            Vector2 dy = world.Space.CellToWorld(grid.Index(0, 1)) - o;
+
+            int salt = 100000;
+            for (int ring = 0; ring < skirtRings; ring++)
+            {
+                float off = 1.6f + ring * 1.9f;
+                // Sinir cevresinde dolas: x=-off..W-1+off, y=-off..H-1+off kenarlari.
+                float x0 = -off, x1 = grid.Width - 1 + off;
+                float y0 = -off, y1 = grid.Height - 1 + off;
+                float step = 1.9f;
+                for (float x = x0; x <= x1 + 0.01f; x += step)
+                {
+                    salt++; // alt kenar (us/kamera onu) bos kalir
+                    SkirtOne(art, o, dx, dy, x, y1, salt++);
+                }
+                for (float y = y0 + step * 0.5f; y < y1 - 0.01f; y += step)
+                {
+                    SkirtOne(art, o, dx, dy, x0, y, salt++);
+                    SkirtOne(art, o, dx, dy, x1, y, salt++);
+                }
+            }
+        }
+
+        private void SkirtOne(ArtLibrary art, Vector2 o, Vector2 dx, Vector2 dy, float x, float y, int salt)
+        {
+            uint h = (uint)salt * 2246822519u; h ^= h >> 15; h *= 2654435761u; h ^= h >> 13;
+            // Hafif oynat: duz sira gibi durmasin.
+            float jx = (((h >> 3) % 100u) / 100f - 0.5f) * 0.9f;
+            float jy = (((h >> 10) % 100u) / 100f - 0.5f) * 0.9f;
+            float sc = skirtScale * (0.85f + ((h >> 17) % 40u) / 100f);
+            Vector2 pos = o + dx * (x + jx) + dy * (y + jy);
+            Create3DAt("Skirt", salt, pos, Pick(art.mountainPrefabs, salt), sc, false);
         }
 
         private void Spawn(int cell)

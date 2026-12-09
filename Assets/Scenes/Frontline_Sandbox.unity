@@ -766,7 +766,9 @@ MonoBehaviour:
   largeVariantChance: 0.3
   craterSprite: {fileID: 21300000, guid: b6f1b0d644f90cf43b2d77dd3af95241, type: 3}
   mountainSprite: {fileID: 1932807543882693473, guid: 9c36a07d5b93b9044b86bd31e4aed6b4, type: 3}
-  mountainScale: 0.75
+  mountainScale: 0.5
+  skirtScale: 0.9
+  skirtRings: 2
   decorChance: 0.22
   cliffChance: 0.18
   cliffScale: 0.5
@@ -774,7 +776,7 @@ MonoBehaviour:
   treeTint: {r: 1, g: 1, b: 1, a: 1}
   rockTint: {r: 1, g: 1, b: 1, a: 1}
   craterTint: {r: 1, g: 1, b: 1, a: 1}
-  sceneryScale: 0.9
+  sceneryScale: 0.65
   craterScale: 0.75
   damageShrink: 0.25
   sortingOrder: 2
