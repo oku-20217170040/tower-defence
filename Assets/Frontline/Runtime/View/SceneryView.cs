@@ -88,6 +88,56 @@ namespace Frontline.Runtime
         private readonly List<int> tracked = new List<int>();
         private Transform root;
 
+        // 3D yolu (ArtLibrary.tree/rock/crater/mountainPrefabs): hucre -> model.
+        private readonly Dictionary<int, Transform> standing3D = new Dictionary<int, Transform>();
+
+        private static GameObject Pick(GameObject[] list, int cell)
+        {
+            if (list == null || list.Length == 0) return null;
+            unchecked
+            {
+                uint h = (uint)cell * 2654435761u;
+                h ^= h >> 13;
+                return list[(int)(h % (uint)list.Length)];
+            }
+        }
+
+        /// <summary>
+        /// Prefab'i hucreye koyar. Mantik koku z=0'da; yukseklik YALNIZCA
+        /// gorsel cocukta. Boyut modelin kendi sinirlarindan hucreye oturtulur
+        /// (dosya adina/olcegine bagimli degil).
+        /// </summary>
+        private Transform Create3D(string name, int cell, GameObject prefab, float scale, bool fit)
+        {
+            var go = new GameObject(name + " " + cell);
+            go.transform.SetParent(root, false);
+            Vector2 pos = world.Space.CellToWorld(cell);
+            go.transform.position = pos;
+
+            GameObject model = View3D.Attach(prefab, go.transform, "Model");
+            float cellSize = world.Space.CellSize;
+            float k = cellSize * scale;
+            if (fit)
+            {
+                var rs = model.GetComponentsInChildren<Renderer>();
+                if (rs.Length > 0)
+                {
+                    Bounds b = rs[0].bounds;
+                    for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
+                    float w = Mathf.Max(b.size.x, b.size.y);
+                    if (w > 0.0001f) k = cellSize * scale / w * Mathf.Min(1f, w / cellSize + 0.01f) * (w / Mathf.Min(w, cellSize));
+                }
+            }
+            go.transform.localScale = new Vector3(k, k, k);
+            go.transform.rotation = Quaternion.Euler(0f, 0f, ((uint)cell * 97u % 360u));
+
+            float ground = world.Heights != null ? world.Heights.HeightAt(pos.x, pos.y) : 0f;
+            model.transform.localPosition = new Vector3(0f, 0f, -ground / Mathf.Max(0.0001f, k));
+            return go.transform;
+        }
+
+        private bool Has3D(GameObject[] a) { return a != null && a.Length > 0 && a[0] != null; }
+
         private void Awake()
         {
             if (world == null) world = FindFirstObjectByType<Battlefield>();
@@ -115,6 +165,17 @@ namespace Frontline.Runtime
             for (int i = 0; i < tracked.Count; i++)
             {
                 int cell = tracked[i];
+                Transform t3;
+                if (standing3D.TryGetValue(cell, out t3))
+                {
+                    if (t3 == null) continue;
+                    float h3 = world.Scenery.HealthFraction(cell);
+                    if (h3 >= 0.999f) continue;
+                    float baseK = t3.GetComponent<SceneryScale3D>().baseScale;
+                    float k3 = baseK * (1f - damageShrink * (1f - h3));
+                    t3.localScale = new Vector3(k3, k3, k3);
+                    continue;
+                }
                 SpriteRenderer renderer;
                 if (!standing.TryGetValue(cell, out renderer) || renderer == null) continue;
 
@@ -156,7 +217,26 @@ namespace Frontline.Runtime
         /// </summary>
         private void SpawnMountains()
         {
-            if (mountainSprite == null || world.Grid == null) return;
+            if (world.Grid == null) return;
+
+            ArtLibrary art = ArtLibrary.Instance;
+            if (art != null && Has3D(art.mountainPrefabs))
+            {
+                var mroot = new GameObject("Mountains3D").transform;
+                mroot.SetParent(root, false);
+                var keep = root;
+                root = mroot;
+                for (int i = 0; i < world.Grid.CellCount; i++)
+                {
+                    if (world.Grid.Get(i) != CellKind.Blocked) continue;
+                    Create3D("Mountain", i, Pick(art.mountainPrefabs, i), mountainScale, false);
+                }
+                root = keep;
+                StaticBatchingUtility.Combine(mroot.gameObject);
+                return;
+            }
+
+            if (mountainSprite == null) return;
 
             for (int i = 0; i < world.Grid.CellCount; i++)
             {
@@ -173,6 +253,18 @@ namespace Frontline.Runtime
             if (kind == SceneryKind.None) return;
 
             bool isRock = kind == SceneryKind.Rock;
+
+            ArtLibrary art = ArtLibrary.Instance;
+            GameObject[] list = art == null ? null : (isRock ? art.rockPrefabs : art.treePrefabs);
+            if (Has3D(list))
+            {
+                Transform t = Create3D(isRock ? "Rock" : "Tree", cell, Pick(list, cell), sceneryScale, false);
+                t.gameObject.AddComponent<SceneryScale3D>().baseScale = t.localScale.x;
+                standing3D[cell] = t;
+                tracked.Add(cell);
+                return;
+            }
+
             Sprite small = isRock ? rockSprite : treeSprite;
             Sprite large = isRock ? rockSpriteLarge : treeSpriteLarge;
             Sprite sprite = UseLargeVariant(cell, large) ? large : small;
@@ -206,6 +298,18 @@ namespace Frontline.Runtime
         /// <summary>Ortu yikildi: gorseli kaldir, yerine cukur birak.</summary>
         private void OnCleared(int cell)
         {
+            Transform t3;
+            if (standing3D.TryGetValue(cell, out t3))
+            {
+                if (t3 != null) Destroy(t3.gameObject);
+                standing3D.Remove(cell);
+                tracked.Remove(cell);
+                ArtLibrary art = ArtLibrary.Instance;
+                if (root != null && art != null && Has3D(art.craterPrefabs))
+                    Create3D("Crater", cell, Pick(art.craterPrefabs, cell), craterScale, false);
+                return;
+            }
+
             SpriteRenderer renderer;
             if (standing.TryGetValue(cell, out renderer))
             {
@@ -269,10 +373,20 @@ namespace Frontline.Runtime
         private void ClearAll()
         {
             standing.Clear();
+            standing3D.Clear();
             tracked.Clear();
 
             if (root != null) Destroy(root.gameObject);
             root = null;
         }
+    }
+}
+
+namespace Frontline.Runtime
+{
+    /// <summary>3D ortunun taban olcegi (hasarla kuculmek icin).</summary>
+    public sealed class SceneryScale3D : UnityEngine.MonoBehaviour
+    {
+        public float baseScale = 1f;
     }
 }

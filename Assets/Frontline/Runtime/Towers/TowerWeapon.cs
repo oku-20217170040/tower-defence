@@ -295,7 +295,8 @@ namespace Frontline.Runtime
             // Hedefin KENDISI verilir: mermi ucus boyunca ona kilitlenir.
             Projectile.Fire(bulletSprite, muzzle, first,
                             fx.bulletScale * cell, fx.bulletSpeed * cell, tracerColor,
-                            impactSprite, fx.impactScale * cell, tracerColor);
+                            impactSprite, fx.impactScale * cell, tracerColor, 31,
+                            bulletPrefab, impactPrefab, muzzleHeight);
 
             // Cift namlu: ikinci hedefe de AYNI anda mermi gider - oyuncu
             // iki ayri birligin vuruldugunu gormeli.
@@ -303,7 +304,8 @@ namespace Frontline.Runtime
             {
                 Projectile.Fire(bulletSprite, muzzle, second,
                                 fx.bulletScale * cell, fx.bulletSpeed * cell, tracerColor,
-                                impactSprite, fx.impactScale * cell, tracerColor);
+                                impactSprite, fx.impactScale * cell, tracerColor, 31,
+                            bulletPrefab, impactPrefab, muzzleHeight);
             }
         }
 
@@ -333,7 +335,7 @@ namespace Frontline.Runtime
             // Mermi gorseli (kendi carpma efekti yok: patlamayi Explode cizer).
             Projectile.Fire(bulletSprite, muzzle, target,
                             fx.bulletScale * cell, fx.bulletSpeed * cell, tracerColor,
-                            null, 0f, tracerColor);
+                            null, 0f, tracerColor, 31, bulletPrefab, null, muzzleHeight);
 
             StartCoroutine(ShellFlight(target, target.transform.position, travel));
         }

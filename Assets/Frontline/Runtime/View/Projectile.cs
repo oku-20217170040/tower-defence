@@ -36,6 +36,9 @@ namespace Frontline.Runtime
         private float speed;       // dunya birimi / saniye
         private UnitHealth target;
 
+        private GameObject model3D;       // 3D mermi modeli (varsa sprite yerine)
+        private GameObject impact3D;
+        private float height3D;
         private Sprite impactSprite;
         private float impactSize;
         private Color impactColor;
@@ -66,7 +69,9 @@ namespace Frontline.Runtime
         public static void Fire(Sprite sprite, Vector2 origin, UnitHealth target,
                                 float size, float speed, Color color,
                                 Sprite impact, float impactScale, Color impactTint,
-                                int sortingOrder = 31)
+                                int sortingOrder = 31,
+                                GameObject model = null, GameObject impactModel = null,
+                                float height = 0.5f)
         {
             if (speed <= 0f || target == null) return;
 
@@ -84,6 +89,17 @@ namespace Frontline.Runtime
             shot.spriteRenderer.color = color;
             shot.spriteRenderer.sortingOrder = sortingOrder;
 
+            // 3D: model mermi cocugu (govdenin altinda, yukseklikte).
+            if (shot.model3D != null) { Destroy(shot.model3D); shot.model3D = null; }
+            shot.spriteRenderer.enabled = model == null;
+            if (model != null)
+            {
+                shot.model3D = View3D.Attach(model, shot.transform, "Model");
+                shot.model3D.transform.localPosition = new Vector3(0f, 0f, -height / Mathf.Max(0.0001f, size));
+            }
+            shot.impact3D = impactModel;
+            shot.height3D = height;
+
             shot.to = destination;
             shot.speed = speed;
             shot.target = target;
@@ -94,7 +110,7 @@ namespace Frontline.Runtime
 
             Transform t = shot.transform;
             t.position = origin;
-            t.localScale = new Vector3(size, size, 1f);
+            t.localScale = new Vector3(size, size, model != null ? size : 1f);
             shot.FaceDestination();
         }
 
@@ -132,6 +148,10 @@ namespace Frontline.Runtime
 
             if (delta.magnitude <= step)
             {
+                if (impact3D != null)
+                    View3D.SpawnFx(impact3D, new Vector3(to.x, to.y, -height3D * 0.6f), Quaternion.identity,
+                                   Mathf.Max(0.3f, impactSize), 0.25f, FxProp.Mode.PuffAndShrink);
+
                 // Vardi: carpma patlamasi HEDEFIN uzerinde dogar ve
                 // sonene kadar onunla birlikte yol alir.
                 if (target != null)
