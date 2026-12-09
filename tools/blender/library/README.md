@@ -18,7 +18,7 @@ yeniden modelleme, ana dosyayı açıp üzerinden devam et.**
 | `probe.py` | `AxisProbe`: Blender→Unity eksen testi modeli (FBX). |
 | `palette_data.py` | Palet + `TEX_ORDER` (32 hücre). bpy'siz; tek kaynak. |
 | `palette_tex.py` | Sistem Python'u + PIL: `out3d/palette.png`, `palette_snow.png`. |
-| `fx.py` | Mermi, namlu çakması, isabet, toz patlaması. |
+| `fx.py` | Mermi, namlu çakması, isabet, toz patlaması (2D). `build_3d()` → 10 efekt FBX (3D). |
 | `base.py` | Üs: 2.5D, tek kapılı kale + halka yol (iki katman, eğik kamera). |
 | `ui.py` | Düğme, ikonlar, menzil halkası, hedef işareti, yıldız. Sistem Python'u + PIL. |
 | `units.py` | Yedi düşman birliği (2D sprite + `build_3d()` FBX, UV1 yürüyüş şeması dosya başında). |
@@ -68,14 +68,15 @@ yeniden kurarlar, başka asset'lere dokunmazlar.
 | Kaya (küçük, büyük) | `EN_rock`, `EN_rock_large` | `Sprites/Frontline/scenery_rock*.png` | `scenery.py` | `out3d/rocks/rock_{small,large,flat}.fbx` (`nature.py`; ayrıca `bushes/`, `flowers/`, `grass/`) |
 | Krater | `EN_crater` | `Sprites/Frontline/scenery_crater.png` | `scenery.py` | `out3d/craters/crater_{a,b}.fbx` (`nature.py`) |
 | Dağ | `EN_mountain` | `Sprites/Frontline/scenery_mountain.png` | `scenery.py` | `out3d/mountains/mountain_{a,b,c}.fbx`, `out3d/cliffs/cliff_{a,b}.fbx` (`nature.py`) |
-| Mermiler | `FX_fx_battery_bullet`, `FX_fx_ambush_bullet` | `Sprites/Frontline/fx_*_bullet.png` | `fx.py` | yok (Aşama 8) |
-| Namlu çakmaları | `FX_fx_{battery,ambush,beam}_muzzle` | `Sprites/Frontline/fx_*_muzzle.png` | `fx.py` | yok (Aşama 8) |
-| İsabet patlamaları | `FX_fx_{battery,ambush,beam}_impact` | `Sprites/Frontline/fx_*_impact.png` | `fx.py` | yok (Aşama 8) |
-| Toz patlaması | `FX_fx_scenery_burst` | `Sprites/Frontline/fx_scenery_burst.png` | `fx.py` | yok (Aşama 8) |
+| Mermiler | `FX_fx_battery_bullet`, `FX_fx_ambush_bullet` | `Sprites/Frontline/fx_*_bullet.png` | `fx.py` | `out3d/fx/cannon_shell.fbx`, `mg_tracer.fbx`, `sniper_tracer.fbx` |
+| Namlu çakmaları | `FX_fx_{battery,ambush,beam}_muzzle` | `Sprites/Frontline/fx_*_muzzle.png` | `fx.py` | `out3d/fx/muzzle_flash.fbx` |
+| İsabet patlamaları | `FX_fx_{battery,ambush,beam}_impact` | `Sprites/Frontline/fx_*_impact.png` | `fx.py` | `out3d/fx/impact_burst.fbx` |
+| Toz patlaması | `FX_fx_scenery_burst` | `Sprites/Frontline/fx_scenery_burst.png` | `fx.py` | `out3d/fx/dust_cloud.fbx` |
 | Birlikler (7 tür) | `UN_infantry`, `UN_scout`, `UN_soldier`, `UN_blind`, `UN_brood`, `UN_queen`, `UN_flyer` | `Sprites/Frontline/u_*.png` | `units.py` | `out3d/units/{infantry,scout,soldier,blind,brood,queen,flyer}.fbx` (`U3_*`, UV1 yürüyüş) |
 | Üs (yapı + zemin) | `BS_home`, `BS_home_ground` | `Sprites/Frontline/home_base.png`, `home_base_ground.png` | `base.py` | `out3d/base/home_castle.fbx` (+`Door`), `home_gate_leaf.fbx` (menteşe origin), `home_ground.fbx` |
 | Arayüz ve işaretler | (Blender'da değil) | `Resources/UI/*.png`, `Sprites/Frontline/fx_range_ring.png`, `fx_focus_marker.png`, `fx_star.png` | `ui.py` | — |
 | Zemin döşemeleri | (Blender'da değil) | `Sprites/Frontline/tile_*.png` | `tiles.py` | — (arazi shader'ı) |
+| Efekt (yalnız 3D) | `F3_*` | — | `fx.py` | `out3d/fx/crater_flame.fbx`, `range_ring.fbx`, `slow_dome.fbx`, `radar_wave.fbx` |
 | Eksen sondası | `TS_axisprobe` | — | `probe.py` | `out3d/probe/AxisProbe.fbx` |
 
 Çıktı yolları `Assets/Frontline/` (kuleler) ve `Assets/` (diğerleri) altındadır.
@@ -155,3 +156,19 @@ plate, plate_light, rotor` 32 hücre dolu olduğu için `ALIAS3D` ile eşlenir
 (steel_light, hazard, brass, dirt, rubber, gunmetal, steel_mid, steel_light).
 Doku/`palette_data.py` DEĞİŞMEDİ. Açık lavanta `foe_light` gri-mavi (steel_light)
 çıkar; istenirse sonraki bir aşamada hücre ayrılmalı.
+
+### Efekt 3D (fx.py `build_3d`)
+```python
+import fx
+fx.build_3d(preview_dir=r"<klasor>")   # 10 FBX -> out3d/fx/ + fx_all.png, fx_small.png
+fl.cleanup_out3d(); fl.save_library()
+```
+Üçgen: cannon_shell 96, mg_tracer 32, sniper_tracer 32, muzzle_flash 96, impact_burst 120,
+dust_cloud 120, crater_flame 126, range_ring 128, slow_dome 112, radar_wave 128 (tavan 150).
+Kontursuz (`outline=0`, yalnız Col alfa 1). Origin = dönme/ölçek merkezi (zemin kısıtı yok:
+`export_fbx(centered=True)`). Mermi/iz/çakma burnu -Y; çakmada uzun kol -Y, kısa kol arkada.
+`range_ring`, `radar_wave`, `slow_dome` 1 birim yarıçap (Unity ölçekler), halkalar z=0 düzleminde,
+çift yüzlü (alt yüz 3 mm geride: `remove_doubles` çakışık yüzleri eritir, aynı noktaya koyma).
+`muzzle_flash` çapraz kart: yatay (XY) + dikey (YZ), 3 katman (turuncu/sarı/beyaz).
+Renk: foe_eye (turuncu), hazard/flower_b (sarı), flower_a (kırmızı), snow, water, stone_light.
+`fl.preview(..., lifts=, zoom=)` parametreleri eklendi (merkezli efektleri kaldırıp yakınlaştırır).

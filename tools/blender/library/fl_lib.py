@@ -618,7 +618,7 @@ def bake_palette_uv(ob):
 
 
 def export_fbx(objs, name, group, outline=0.025, sharp_angle=None,
-               max_tris=None, max_height=None, tag=None, empties=None):
+               max_tris=None, max_height=None, tag=None, empties=None, centered=False):
     """empties: [(ad, (x, y, z))] -> mesh'in cocugu bos objeler (Mount, Muzzle,
     Door); FBX'e dahil edilir. Kaynak nesneleri tek mesh'e toplayip FBX'e yazar.
 
@@ -632,7 +632,7 @@ def export_fbx(objs, name, group, outline=0.025, sharp_angle=None,
     add_outline_hull(final, outline)
     bake_palette_uv(final)
     lo, hi = bounds(final)
-    if lo.z < -0.1:   # 0.1'e kadar gomulme (kaya/cali) serbest; zemin onu gizler
+    if lo.z < -0.1 and not centered:   # centered: efektler, origin = merkez; 0.1'e kadar gomulme (kaya/cali) serbest; zemin onu gizler
         raise AssertionError("%s zeminin altina iniyor: z=%.3f" % (name, lo.z))
     assert_budget(final, max_tris or 10 ** 9, max_height, tag or name)
     kids = []
@@ -681,7 +681,7 @@ def cleanup_out3d():
 
 
 def preview(finals, path, spacing=None, size=(1400, 560), eye=(-0.55, -1.0, 0.75),
-            fov=32.0, extra=None):
+            fov=32.0, extra=None, lifts=None, zoom=1.0):
     """Export edilen son nesneleri (kontur dahil) yan yana, perspektif 3/4
     acidan render eder. Zeminde 1x1 hucre karesi olcek verir. `extra`:
     (nesne, dx) listesi icin ek olcek referansi gerekirse."""
@@ -709,7 +709,7 @@ def preview(finals, path, spacing=None, size=(1400, 560), eye=(-0.55, -1.0, 0.75
     tmp.append(g)
     for i, o in enumerate(finals):
         cp = o.copy()
-        cp.location = (x0 + i * sp, 0.0, 0.0)
+        cp.location = (x0 + i * sp, 0.0, (lifts[i] if lifts else 0.0))
         coll.objects.link(cp)
         tmp.append(cp)
         bm = bmesh.new()
@@ -733,7 +733,7 @@ def preview(finals, path, spacing=None, size=(1400, 560), eye=(-0.55, -1.0, 0.75
     # yatay kadraj: genislik + pay; yatay FOV ~ aspect'e bagli
     aspect = size[0] / size[1]
     hfov = 2 * math.atan(math.tan(math.radians(fov) / 2) * 1.0)
-    dist = max(width * 0.75 / math.tan(hfov / 2), hmax * 3.2 + 1.5)
+    dist = max(width * 0.75 / math.tan(hfov / 2), hmax * 3.2 + 1.5) / zoom
     cam.location = tgt + d * dist
     cam.rotation_euler = (tgt - cam.location).to_track_quat("-Z", "Y").to_euler()
     old = dict(cam=scene.camera, fx=scene.render.use_freestyle,
