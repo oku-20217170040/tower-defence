@@ -27,33 +27,27 @@ import bmesh
 import bpy
 from mathutils import Vector
 
+import palette_data as pd
+
 LIB_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(LIB_DIR)))
 LIB_BLEND = os.path.join(LIB_DIR, "frontline_assets.blend")
 OUT_TOWERS = os.path.join(REPO, "Assets", "Frontline", "Art", "TowerSet")
 # Cevre, efekt ve mermi gorselleri: sahne kurucunun zaten okudugu klasor.
 OUT_SPRITES = os.path.join(REPO, "Assets", "Sprites", "Frontline")
+# 3D (FBX) ciktisi Assets/ DISINDA; Unity tarafi buradan alir.
+OUT3D = os.path.join(REPO, "tools", "blender", "out3d")
 
 ROOT = "FL_ASSETS"          # butun asset koleksiyonlarinin ebeveyni
 CANVAS = 1.4                # kameranin gordugu genislik (birim)
 RESOLUTION = 512
 OUTLINE_PX = 5.0
 
-# Ortak palet (sRGB hex). Yeni renk gerekiyorsa BURAYA ekle, uretici
-# script'e gomme - butun asset'ler ayni paleti paylasmali.
-PALETTE = {
-    "steel_dark":  "#3b4148",
-    "steel_mid":   "#6f7a84",
-    "steel_light": "#aab4bd",
-    "gunmetal":    "#4c535c",
-    "olive":       "#6f8f3a",
-    "olive_dark":  "#4f6a2a",
-    "olive_light": "#93b455",
-    "brass":       "#c9973a",
-    "hazard":      "#f2c230",
-    "rubber":      "#23262a",
-    "outline":     "#1b1d21",
-}
+# Ortak palet (sRGB hex): palette_data.py'de (bpy'siz, PIL scripti de okur).
+# Yeni renk gerekiyorsa oraya ekle; uretici script'e gomme - butun asset'ler
+# ayni paleti paylasmali.
+PALETTE = pd.PALETTE
+TEX_ORDER = pd.TEX_ORDER
 
 
 def _lin(c):
@@ -356,4 +350,381 @@ def render_tilted(name, path, canvas, tilt_deg, target_y=0.0, resolution=None):
     cam.location, cam.rotation_euler, cam.data.ortho_scale = old
     scene.render.resolution_x = RESOLUTION
     scene.render.resolution_y = RESOLUTION
+    return path
+
+
+# ================================================================== 3D
+# Spec: docs/specs/2026-12-09-3d-dunya-tasarimi.md bolum 4-5.
+# Boru hatti: kaynak koleksiyon -> export_fbx():
+#   modifier'lari uygula + tek mesh'e birlestir -> ters govde kontur ->
+#   palet UV -> tek malzeme -> FBX (tools/blender/out3d/<grup>/<ad>.fbx).
+
+PREVIEW_COLL = "FL_OUT3D"
+PALETTE_PNG = os.path.join(OUT3D, "palette.png")
+SHARED_MAT = "FL_palette"
+UV_NAME = "UV0"
+COL_NAME = "Col"            # kose rengi; alfa 1 = govde, 0 = kontur kabugu
+
+
+def _eval_meshes(objs):
+    dg = bpy.context.evaluated_depsgraph_get()
+    for ob in objs:
+        if ob.type != "MESH":
+            continue
+        ev = ob.evaluated_get(dg)
+        me = bpy.data.meshes.new_from_object(ev, depsgraph=dg)
+        me.transform(ob.matrix_world)
+        yield ob, me
+
+
+def tri_count(objs):
+    """Ucgen sayisi (modifier'lar uygulanmis, n-gon = n-2)."""
+    if isinstance(objs, bpy.types.Object):
+        objs = [objs]
+    n = 0
+    for _, me in _eval_meshes(objs):
+        n += sum(len(p.vertices) - 2 for p in me.polygons)
+        bpy.data.meshes.remove(me)
+    return n
+
+
+def bounds(objs):
+    """Dunya sinirlari (min, max) Vector ikilisi."""
+    if isinstance(objs, bpy.types.Object):
+        objs = [objs]
+    lo = Vector((1e9, 1e9, 1e9))
+    hi = Vector((-1e9, -1e9, -1e9))
+    for _, me in _eval_meshes(objs):
+        for v in me.vertices:
+            for i in range(3):
+                lo[i] = min(lo[i], v.co[i])
+                hi[i] = max(hi[i], v.co[i])
+        bpy.data.meshes.remove(me)
+    return lo, hi
+
+
+def assert_budget(objs, max_tris, max_height=None, label=""):
+    """Ucgen (ve istege bagli yukseklik) tavanini zorlar; asarsa hata firlatir."""
+    n = tri_count(objs)
+    _, hi = bounds(objs)
+    ok = n <= max_tris and (max_height is None or hi.z <= max_height + 1e-6)
+    print("  [butce] %-16s %4d / %4d tri   yukseklik %.2f%s  %s" % (
+        label, n, max_tris, hi.z,
+        "" if max_height is None else " / %.2f" % max_height,
+        "OK" if ok else "ASILDI"))
+    if not ok:
+        raise AssertionError("%s butce asildi: %d tri (tavan %d), z=%.2f (tavan %s)"
+                             % (label, n, max_tris, hi.z, max_height))
+    return n
+
+
+def _key_of(mat):
+    return mat.name[3:] if mat is not None and mat.name.startswith("FL_") else "stone"
+
+
+def merge_for_export(objs, name, sharp_angle=None):
+    """Nesneleri (modifier + dunya donusumu uygulanmis) TEK mesh nesnesine
+    toplar. Malzeme slotlari palet anahtarlari olarak kalir. Origin = dunya
+    orijini. sharp_angle (derece): bu aciyi asan kenarlar keskin olur; None =
+    hepsi yumusak."""
+    verts, faces, fkeys, fsm = [], [], [], []
+    for ob, me in _eval_meshes(objs):
+        keys = [_key_of(m) for m in ob.data.materials] or ["stone"]
+        off = len(verts)
+        verts += [tuple(v.co) for v in me.vertices]
+        for p in me.polygons:
+            faces.append([i + off for i in p.vertices])
+            fkeys.append(keys[min(p.material_index, len(keys) - 1)])
+            fsm.append(p.use_smooth)
+        bpy.data.meshes.remove(me)
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    used = []
+    for k in fkeys:
+        if k not in used:
+            used.append(k)
+    for k in used:
+        mesh.materials.append(toon(k))
+    for p, k, s in zip(mesh.polygons, fkeys, fsm):
+        p.material_index = used.index(k)
+        p.use_smooth = s
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    if sharp_angle is not None:
+        lim = math.radians(sharp_angle)
+        for e in bm.edges:
+            if len(e.link_faces) == 2:
+                e.smooth = e.calc_face_angle(0.0) <= lim
+            else:
+                e.smooth = True
+    bm.to_mesh(mesh)
+    bm.free()
+    ob = bpy.data.objects.new(name, mesh)
+    coll = bpy.data.collections.get(PREVIEW_COLL)
+    if coll is None:
+        coll = bpy.data.collections.new(PREVIEW_COLL)
+        bpy.context.scene.collection.children.link(coll)
+    coll.objects.link(ob)
+    return ob
+
+
+def add_outline_hull(ob, thickness=0.025):
+    """Ters govde kontur (spec 4): govdenin cevrik yuzlu, yumusatilmis
+    normal boyunca `thickness` kadar sisirilmis kopyasi AYNI mesh'e eklenir.
+    Kose rengi alfasi: govde 1, kabuk 0 (shader alfa 0'i ucuz 'outline'
+    rengiyle boyar). thickness <= 0: yalniz alfa katmani eklenir (kontursuz).
+    Cikan ucgenler butceye dahildir. Konumdan anahtarlanan ortak normal,
+    keskin kenarlarda kabugun kopmasini onler."""
+    me = ob.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    col = bm.loops.layers.color.get(COL_NAME) or bm.loops.layers.color.new(COL_NAME)
+    for f in bm.faces:
+        for l in f.loops:
+            l[col] = (1.0, 1.0, 1.0, 1.0)
+    if thickness > 0.0:
+        def key(co):
+            return (round(co.x * 1e4), round(co.y * 1e4), round(co.z * 1e4))
+        acc = {}
+        for f in bm.faces:
+            w = f.calc_area()
+            for v in f.verts:
+                k = key(v.co)
+                acc[k] = acc.get(k, Vector()) + f.normal * w
+        geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
+        ret = bmesh.ops.duplicate(bm, geom=geom)["geom"]
+        nverts = [g for g in ret if isinstance(g, bmesh.types.BMVert)]
+        nfaces = [g for g in ret if isinstance(g, bmesh.types.BMFace)]
+        bmesh.ops.reverse_faces(bm, faces=nfaces)
+        for v in nverts:
+            n = acc.get(key(v.co))
+            if n is not None and n.length > 1e-9:
+                v.co += n.normalized() * thickness
+        for f in nfaces:
+            for l in f.loops:
+                l[col] = (1.0, 1.0, 1.0, 0.0)
+    bm.to_mesh(me)
+    bm.free()
+    return ob
+
+
+def shared_material():
+    """Onizleme icin paylasilan malzeme (Unity'de shader bunun yerini alir):
+    palet dokusu x 4 bant + alfa 0 -> kontur rengi."""
+    mat = bpy.data.materials.get(SHARED_MAT) or bpy.data.materials.new(SHARED_MAT)
+    mat.use_nodes = True
+    mat.use_backface_culling = True   # ters kabuk yalniz govdenin disinda gorunur
+    nt = mat.node_tree
+    nt.nodes.clear()
+    N = nt.nodes.new
+    out = N("ShaderNodeOutputMaterial")
+    emit = N("ShaderNodeEmission")
+    tex = N("ShaderNodeTexImage")
+    if os.path.exists(PALETTE_PNG):
+        tex.image = bpy.data.images.load(PALETTE_PNG, check_existing=True)
+        tex.image.reload()
+    tex.interpolation = "Closest"
+    uv = N("ShaderNodeUVMap")
+    uv.uv_map = UV_NAME
+    diff = N("ShaderNodeBsdfDiffuse")
+    diff.inputs[0].default_value = (1.0, 1.0, 1.0, 1.0)
+    to_rgb = N("ShaderNodeShaderToRGB")
+    ramp = N("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = "CONSTANT"
+    bands = [(0.0, 0.50), (0.30, 0.74), (0.62, 1.0), (0.93, 1.22)]
+    els = ramp.color_ramp.elements
+    while len(els) < len(bands):
+        els.new(0.5)
+    for el, (pos, val) in zip(els, bands):
+        el.position = pos
+        el.color = (val, val, val, 1.0)
+    mul = N("ShaderNodeVectorMath")
+    mul.operation = "MULTIPLY"
+    vc = N("ShaderNodeVertexColor")
+    vc.layer_name = COL_NAME
+    mix = N("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.inputs[6].default_value = rgb("outline") + (1.0,)   # A: alfa 0 (kontur)
+    L = nt.links.new
+    L(uv.outputs[0], tex.inputs[0])
+    L(diff.outputs[0], to_rgb.inputs[0])
+    L(to_rgb.outputs[0], ramp.inputs[0])
+    L(ramp.outputs[0], mul.inputs[0])
+    L(tex.outputs[0], mul.inputs[1])
+    L(vc.outputs[1], mix.inputs[0])          # alfa 1 -> govde, 0 -> kontur
+    L(mul.outputs[0], mix.inputs[7])         # B: alfa 1 (govde)
+    L(mix.outputs[2], emit.inputs[0])
+    L(emit.outputs[0], out.inputs[0])
+    return mat
+
+
+def bake_palette_uv(ob):
+    """Her yuzun UV0'ini, malzeme anahtarinin palet hucresi merkezine yazar
+    (u = (i+0.5)/32, v = 0.5) ve butun slotlari TEK paylasilan malzemede
+    birlestirir. Atlas/UV acma yok."""
+    me = ob.data
+    keys = [_key_of(m) for m in me.materials]
+    n = len(TEX_ORDER)
+    uvl = me.uv_layers.get(UV_NAME) or me.uv_layers.new(name=UV_NAME)
+    for p in me.polygons:
+        k = keys[p.material_index]
+        if k not in TEX_ORDER:
+            raise KeyError("palet dokusunda yok: " + k)
+        u = (TEX_ORDER.index(k) + 0.5) / n
+        for li in p.loop_indices:
+            uvl.data[li].uv = (u, 0.5)
+    me.materials.clear()
+    me.materials.append(shared_material())
+    for p in me.polygons:
+        p.material_index = 0
+    return ob
+
+
+def export_fbx(objs, name, group, outline=0.025, sharp_angle=None,
+               max_tris=None, max_height=None, tag=None):
+    """Kaynak nesneleri tek mesh'e toplayip FBX'e yazar.
+
+    Dosya: OUT3D/<group>/<name>.fbx. Ciktida nesne sahnede kalir
+    (FL_OUT3D koleksiyonu) ki onizleme alinabilsin; cleanup_out3d() siler.
+    Ayarlar spec 5: apply_scale FBX_SCALE_ALL, bake_space_transform True,
+    modifier'lar uygulanir, animasyon yok. Eksen: Blender varsayilani
+    (forward -Z, up Y); Unity postprocessor'u olcumle duzeltir."""
+    objs = list(objs)
+    final = merge_for_export(objs, name, sharp_angle)
+    add_outline_hull(final, outline)
+    bake_palette_uv(final)
+    lo, hi = bounds(final)
+    if lo.z < -0.1:   # 0.1'e kadar gomulme (kaya/cali) serbest; zemin onu gizler
+        raise AssertionError("%s zeminin altina iniyor: z=%.3f" % (name, lo.z))
+    assert_budget(final, max_tris or 10 ** 9, max_height, tag or name)
+    path = os.path.join(OUT3D, group, name + ".fbx")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    for o in bpy.context.view_layer.objects:
+        o.select_set(False)
+    final.select_set(True)
+    bpy.context.view_layer.objects.active = final
+    with bpy.context.temp_override(selected_objects=[final], active_object=final,
+                                   selected_editable_objects=[final]):
+        bpy.ops.export_scene.fbx(
+            filepath=path, use_selection=True, object_types={"MESH", "EMPTY"},
+            apply_scale_options="FBX_SCALE_ALL", bake_space_transform=True,
+            use_mesh_modifiers=True, bake_anim=False, add_leaf_bones=False,
+            mesh_smooth_type="FACE", use_triangles=True, path_mode="STRIP",
+            axis_forward="-Z", axis_up="Y")
+    print("  [fbx] %s  %.2f x %.2f x %.2f  (%d bayt)" % (
+        os.path.relpath(path, OUT3D), hi.x - lo.x, hi.y - lo.y, hi.z - lo.z,
+        os.path.getsize(path)))
+    return final
+
+
+def cleanup_out3d():
+    coll = bpy.data.collections.get(PREVIEW_COLL)
+    if coll is None:
+        return
+    for ob in list(coll.objects):
+        me = ob.data
+        bpy.data.objects.remove(ob, do_unlink=True)
+        if me is not None and me.users == 0:
+            bpy.data.meshes.remove(me)
+    bpy.data.collections.remove(coll)
+
+
+def preview(finals, path, spacing=None, size=(1400, 560), eye=(-0.55, -1.0, 0.75),
+            fov=32.0, extra=None):
+    """Export edilen son nesneleri (kontur dahil) yan yana, perspektif 3/4
+    acidan render eder. Zeminde 1x1 hucre karesi olcek verir. `extra`:
+    (nesne, dx) listesi icin ek olcek referansi gerekirse."""
+    scene = bpy.context.scene
+    root = bpy.data.collections[ROOT]
+    sp = spacing or max(1.4, max((bounds(o)[1].x - bounds(o)[0].x) for o in finals) + 0.5)
+    tmp = []
+    coll = bpy.data.collections[PREVIEW_COLL]
+    hidden = [o for o in coll.objects if not o.hide_render]
+    for o in hidden:
+        o.hide_render = True        # orijindeki asil nesneler gorunmesin
+    x0 = -sp * (len(finals) - 1) / 2.0
+    gm = toon("grass")
+    gl = toon("grass_light")
+    gw = max(8.0, sp * len(finals) + 4.0)
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=gw / 2.0)
+    me = bpy.data.meshes.new("pv_ground")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(gm)
+    g = bpy.data.objects.new("pv_ground", me)
+    g.location = (0, 0, -0.002)
+    coll.objects.link(g)
+    tmp.append(g)
+    for i, o in enumerate(finals):
+        cp = o.copy()
+        cp.location = (x0 + i * sp, 0.0, 0.0)
+        coll.objects.link(cp)
+        tmp.append(cp)
+        bm = bmesh.new()
+        bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=0.5)
+        m2 = bpy.data.meshes.new("pv_cell")
+        bm.to_mesh(m2)
+        bm.free()
+        m2.materials.append(gl)
+        cell = bpy.data.objects.new("pv_cell", m2)
+        cell.location = (x0 + i * sp, 0.0, -0.001)
+        coll.objects.link(cell)
+        tmp.append(cell)
+    # kamera
+    cam = bpy.data.objects.new("pv_cam", bpy.data.cameras.new("pv_cam"))
+    scene.collection.objects.link(cam)
+    cam.data.angle = math.radians(fov)
+    hmax = max(bounds(o)[1].z for o in finals)
+    width = sp * len(finals)
+    tgt = Vector((0.0, 0.0, max(0.3, hmax * 0.45)))
+    d = Vector(eye).normalized()
+    # yatay kadraj: genislik + pay; yatay FOV ~ aspect'e bagli
+    aspect = size[0] / size[1]
+    hfov = 2 * math.atan(math.tan(math.radians(fov) / 2) * 1.0)
+    dist = max(width * 0.75 / math.tan(hfov / 2), hmax * 3.2 + 1.5)
+    cam.location = tgt + d * dist
+    cam.rotation_euler = (tgt - cam.location).to_track_quat("-Z", "Y").to_euler()
+    old = dict(cam=scene.camera, fx=scene.render.use_freestyle,
+               fxl=bpy.context.view_layer.use_freestyle,
+               tr=scene.render.film_transparent, rx=scene.render.resolution_x,
+               ry=scene.render.resolution_y, hr=root.hide_render,
+               fp=scene.render.filepath, sun=bpy.data.objects["FL_Sun"].data.use_shadow)
+    scene.camera = cam
+    scene.render.use_freestyle = False
+    bpy.context.view_layer.use_freestyle = False
+    scene.render.film_transparent = False
+    scene.render.resolution_x, scene.render.resolution_y = size
+    root.hide_render = True
+    coll.hide_render = False
+    world = scene.world.node_tree.nodes
+    bg = next(n for n in world if n.type == "BACKGROUND")
+    oldbg = (tuple(bg.inputs[0].default_value), bg.inputs[1].default_value)
+    bg.inputs[0].default_value = (0.62, 0.78, 0.9, 1.0)
+    bg.inputs[1].default_value = 1.0
+    scene.render.filepath = path
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    for o in tmp:
+        o.hide_render = False
+    try:
+        bpy.ops.render.render(write_still=True)
+    finally:
+        for o in hidden:
+            o.hide_render = False
+        scene.camera = old["cam"]
+        scene.render.use_freestyle = old["fx"]
+        bpy.context.view_layer.use_freestyle = old["fxl"]
+        scene.render.film_transparent = old["tr"]
+        scene.render.resolution_x, scene.render.resolution_y = old["rx"], old["ry"]
+        root.hide_render = old["hr"]
+        scene.render.filepath = old["fp"]
+        bg.inputs[0].default_value, bg.inputs[1].default_value = oldbg
+        for o in tmp:
+            m = o.data
+            bpy.data.objects.remove(o, do_unlink=True)
+            if m.users == 0:
+                bpy.data.meshes.remove(m)
+        bpy.data.objects.remove(cam, do_unlink=True)
     return path

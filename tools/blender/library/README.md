@@ -12,7 +12,11 @@ yeniden modelleme, ana dosyayı açıp üzerinden devam et.**
 | `fl_lib.py` | Ortak altyapı: palet, toon malzeme, ışık, kamera, kontur, render. |
 | `tower_mg.py` | Makineli Tüfek kulesi. |
 | `towers.py` | Topçu, Keskin Nişancı, Zaman Bozulması, Radar kuleleri. |
-| `scenery.py` | Ağaç, kaya, krater, dağ. |
+| `scenery.py` | Ağaç, kaya, krater, dağ (2.5D sprite). `build_3d()` → `nature.py`. |
+| `nature.py` | **3D** doğa: 3 ağaç, 3 kaya, 3 çalı, 3 çiçek, 2 çimen, 3 dağ, 2 uçurum, 2 krater (FBX). |
+| `probe.py` | `AxisProbe`: Blender→Unity eksen testi modeli (FBX). |
+| `palette_data.py` | Palet + `TEX_ORDER` (32 hücre). bpy'siz; tek kaynak. |
+| `palette_tex.py` | Sistem Python'u + PIL: `out3d/palette.png`, `palette_snow.png`. |
 | `fx.py` | Mermi, namlu çakması, isabet, toz patlaması. |
 | `base.py` | Üs: 2.5D, tek kapılı kale + halka yol (iki katman, eğik kamera). |
 | `ui.py` | Düğme, ikonlar, menzil halkası, hedef işareti, yıldız. Sistem Python'u + PIL. |
@@ -52,25 +56,26 @@ yeniden kurarlar, başka asset'lere dokunmazlar.
 
 ## Envanter
 
-| Asset | Koleksiyonlar | Çıktı | Script |
-|---|---|---|---|
-| Makineli Tüfek | `TW_mg_base`, `TW_mg_L{1,2,3}_turret` | `Art/TowerSet/mg_*.png` | `tower_mg.py` |
-| Topçu | `TW_cn_base`, `TW_cn_L{1,2,3}_turret` | `Art/TowerSet/cn_*.png` | `towers.py` |
-| Keskin Nişancı | `TW_sn_base`, `TW_sn_L{1,2,3}_turret` | `Art/TowerSet/sn_*.png` | `towers.py` |
-| Zaman Bozulması | `TW_tm_base`, `TW_tm_L{1,2,3}_turret` | `Art/TowerSet/tm_*.png` | `towers.py` |
-| Radar | `TW_rd_base`, `TW_rd_L{1,2,3}_turret` | `Art/TowerSet/rd_*.png` | `towers.py` |
-| Ağaç (küçük, büyük) | `EN_tree`, `EN_tree_large` | `Sprites/Frontline/scenery_tree*.png` | `scenery.py` |
-| Kaya (küçük, büyük) | `EN_rock`, `EN_rock_large` | `Sprites/Frontline/scenery_rock*.png` | `scenery.py` |
-| Krater | `EN_crater` | `Sprites/Frontline/scenery_crater.png` | `scenery.py` |
-| Dağ | `EN_mountain` | `Sprites/Frontline/scenery_mountain.png` | `scenery.py` |
-| Mermiler | `FX_fx_battery_bullet`, `FX_fx_ambush_bullet` | `Sprites/Frontline/fx_*_bullet.png` | `fx.py` |
-| Namlu çakmaları | `FX_fx_{battery,ambush,beam}_muzzle` | `Sprites/Frontline/fx_*_muzzle.png` | `fx.py` |
-| İsabet patlamaları | `FX_fx_{battery,ambush,beam}_impact` | `Sprites/Frontline/fx_*_impact.png` | `fx.py` |
-| Toz patlaması | `FX_fx_scenery_burst` | `Sprites/Frontline/fx_scenery_burst.png` | `fx.py` |
-| Birlikler (7 tür) | `UN_infantry`, `UN_scout`, `UN_soldier`, `UN_blind`, `UN_brood`, `UN_queen`, `UN_flyer` | `Sprites/Frontline/u_*.png` | `units.py` |
-| Üs (yapı + zemin) | `BS_home`, `BS_home_ground` | `Sprites/Frontline/home_base.png`, `home_base_ground.png` | `base.py` |
-| Arayüz ve işaretler | (Blender'da değil) | `Resources/UI/*.png`, `Sprites/Frontline/fx_range_ring.png`, `fx_focus_marker.png`, `fx_star.png` | `ui.py` |
-| Zemin döşemeleri | (Blender'da değil) | `Sprites/Frontline/tile_*.png` | `tiles.py` |
+| Asset | Koleksiyonlar | Çıktı | Script | 3D çıktı |
+|---|---|---|---|---|
+| Makineli Tüfek | `TW_mg_base`, `TW_mg_L{1,2,3}_turret` | `Art/TowerSet/mg_*.png` | `tower_mg.py` | yok (Aşama 5) |
+| Topçu | `TW_cn_base`, `TW_cn_L{1,2,3}_turret` | `Art/TowerSet/cn_*.png` | `towers.py` | yok (Aşama 5) |
+| Keskin Nişancı | `TW_sn_base`, `TW_sn_L{1,2,3}_turret` | `Art/TowerSet/sn_*.png` | `towers.py` | yok (Aşama 5) |
+| Zaman Bozulması | `TW_tm_base`, `TW_tm_L{1,2,3}_turret` | `Art/TowerSet/tm_*.png` | `towers.py` | yok (Aşama 5) |
+| Radar | `TW_rd_base`, `TW_rd_L{1,2,3}_turret` | `Art/TowerSet/rd_*.png` | `towers.py` | yok (Aşama 5) |
+| Ağaç (küçük, büyük) | `EN_tree`, `EN_tree_large` | `Sprites/Frontline/scenery_tree*.png` | `scenery.py` | `out3d/trees/tree_{small,large,pine}.fbx` (`nature.py`) |
+| Kaya (küçük, büyük) | `EN_rock`, `EN_rock_large` | `Sprites/Frontline/scenery_rock*.png` | `scenery.py` | `out3d/rocks/rock_{small,large,flat}.fbx` (`nature.py`; ayrıca `bushes/`, `flowers/`, `grass/`) |
+| Krater | `EN_crater` | `Sprites/Frontline/scenery_crater.png` | `scenery.py` | `out3d/craters/crater_{a,b}.fbx` (`nature.py`) |
+| Dağ | `EN_mountain` | `Sprites/Frontline/scenery_mountain.png` | `scenery.py` | `out3d/mountains/mountain_{a,b,c}.fbx`, `out3d/cliffs/cliff_{a,b}.fbx` (`nature.py`) |
+| Mermiler | `FX_fx_battery_bullet`, `FX_fx_ambush_bullet` | `Sprites/Frontline/fx_*_bullet.png` | `fx.py` | yok (Aşama 8) |
+| Namlu çakmaları | `FX_fx_{battery,ambush,beam}_muzzle` | `Sprites/Frontline/fx_*_muzzle.png` | `fx.py` | yok (Aşama 8) |
+| İsabet patlamaları | `FX_fx_{battery,ambush,beam}_impact` | `Sprites/Frontline/fx_*_impact.png` | `fx.py` | yok (Aşama 8) |
+| Toz patlaması | `FX_fx_scenery_burst` | `Sprites/Frontline/fx_scenery_burst.png` | `fx.py` | yok (Aşama 8) |
+| Birlikler (7 tür) | `UN_infantry`, `UN_scout`, `UN_soldier`, `UN_blind`, `UN_brood`, `UN_queen`, `UN_flyer` | `Sprites/Frontline/u_*.png` | `units.py` | yok (Aşama 6) |
+| Üs (yapı + zemin) | `BS_home`, `BS_home_ground` | `Sprites/Frontline/home_base.png`, `home_base_ground.png` | `base.py` | yok (Aşama 7) |
+| Arayüz ve işaretler | (Blender'da değil) | `Resources/UI/*.png`, `Sprites/Frontline/fx_range_ring.png`, `fx_focus_marker.png`, `fx_star.png` | `ui.py` | — |
+| Zemin döşemeleri | (Blender'da değil) | `Sprites/Frontline/tile_*.png` | `tiles.py` | — (arazi shader'ı) |
+| Eksen sondası | `TS_axisprobe` | — | `probe.py` | `out3d/probe/AxisProbe.fbx` |
 
 Çıktı yolları `Assets/Frontline/` (kuleler) ve `Assets/` (diğerleri) altındadır.
 Kod adları eski: `battery` = Topçu, `ambush` = Makineli Tüfek, `beam` = Keskin Nişancı.
@@ -84,3 +89,20 @@ değişirse `Assets/Frontline/Core/Base/BaseGateGeometry.cs` de değişmeli.
 2. Çalıştır, render'ı gözle kontrol et.
 3. `fl_lib.save_library()` çağır.
 4. Yukarıdaki envanter tablosuna satır ekle.
+
+## 3D boru hattı (spec 2026-12-09-3d-dunya-tasarimi.md)
+
+```python
+fl_lib.open_library(); import nature, probe
+nature.build_3d(preview_dir=r"<klasor>")   # FBX + 3/4 perspektif onizleme
+probe.build_3d()
+fl_lib.cleanup_out3d(); fl_lib.save_library()
+```
+`python palette_tex.py` → `tools/blender/out3d/palette.png` (+ `_snow`). FBX'ler
+`tools/blender/out3d/<grup>/` altına (Assets/ DIŞI) yazılır. `fl_lib.export_fbx`
+modifier'ları uygular, tek mesh'e toplar, ters gövde kontur kabuğu ekler
+(`Col` alfa 0 = kabuk), UV0'ı palet hücresine yazar, tek malzeme (`FL_palette`),
+`assert_budget` ile üçgen/yükseklik tavanını zorlar. Palet sırası
+`palette_data.TEX_ORDER` DEĞİŞTİRİLMEZ. Önizleme malzemesi arka yüz kesmeyi
+(backface culling) AÇIK kullanır; Unity shader'ı da kabuk için `Cull Back`
+olmalı (kabuk yüzleri ters).

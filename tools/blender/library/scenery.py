@@ -127,3 +127,10 @@ def build_all(render=True):
             out.append(fl.render_collection(
                 coll_name, os.path.join(fl.OUT_SPRITES, file_name + ".png"), canvas=canvas))
     return out
+
+
+def build_3d(only=None, preview_dir=None):
+    """3D cikti: nature.py uretir (agac, kaya, cali, cicek, cimen, dag,
+    ucurum, krater). Eski 2.5D build_all() sprite'lari yedek olarak kalir."""
+    import nature
+    return nature.build_3d(only=only, preview_dir=preview_dir)
