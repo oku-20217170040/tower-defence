@@ -363,6 +363,8 @@ PREVIEW_COLL = "FL_OUT3D"
 PALETTE_PNG = os.path.join(OUT3D, "palette.png")
 SHARED_MAT = "FL_palette"
 UV_NAME = "UV0"
+UV1_NAME = "UV1"            # birlik yuruyusu: (x = parca kimligi, y = mentese z); bkz. units.py
+UV1_PROP = "uv1"            # nesne ozel ozelligi (kimlik, mentese) -> merge'de UV1'e yazilir
 COL_NAME = "Col"            # kose rengi; alfa 1 = govde, 0 = kontur kabugu
 
 
@@ -431,6 +433,10 @@ ALIAS3D = {
     "core": "hazard", "core_dark": "brass", "gate": "rubber",
     "armor": "olive", "armor_dark": "olive_dark", "armor_light": "olive_light",
     "pave": "stone", "pave_dark": "stone_dark", "pave_light": "stone_light",
+    # dusman birlikleri (units.py): foe/foe_dark/foe_eye dokuda var, kalanlar eslenir
+    "foe_light": "steel_light", "foe_glow": "hazard", "pod": "brass",
+    "pod_dark": "dirt", "tread": "rubber", "plate": "gunmetal",
+    "plate_light": "steel_mid", "rotor": "steel_light",
 }
 
 
@@ -444,15 +450,18 @@ def merge_for_export(objs, name, sharp_angle=None):
     toplar. Malzeme slotlari palet anahtarlari olarak kalir. Origin = dunya
     orijini. sharp_angle (derece): bu aciyi asan kenarlar keskin olur; None =
     hepsi yumusak."""
-    verts, faces, fkeys, fsm = [], [], [], []
+    verts, faces, fkeys, fsm, fuv1 = [], [], [], [], []
     for ob, me in _eval_meshes(objs):
         keys = [_key_of(m) for m in ob.data.materials] or ["stone"]
+        u1 = ob.get(UV1_PROP)
+        u1 = (float(u1[0]), float(u1[1])) if u1 is not None else (0.0, 0.0)
         off = len(verts)
         verts += [tuple(v.co) for v in me.vertices]
         for p in me.polygons:
             faces.append([i + off for i in p.vertices])
             fkeys.append(keys[min(p.material_index, len(keys) - 1)])
             fsm.append(p.use_smooth)
+            fuv1.append(u1)
         bpy.data.meshes.remove(me)
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(verts, [], faces)
@@ -468,6 +477,15 @@ def merge_for_export(objs, name, sharp_angle=None):
         p.use_smooth = s
     bm = bmesh.new()
     bm.from_mesh(mesh)
+    if any(u != (0.0, 0.0) for u in fuv1):
+        # Ikinci UV kanali (birlik yuruyusu): UV0 once acilir ki FBX'te 0. kanal
+        # palet olsun, UV1 ikinci kanal. Her kose: (parca kimligi, menteşe z).
+        bm.loops.layers.uv.new(UV_NAME)
+        l1 = bm.loops.layers.uv.new(UV1_NAME)
+        bm.faces.ensure_lookup_table()
+        for f, u in zip(bm.faces, fuv1):
+            for lp in f.loops:
+                lp[l1].uv = u
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     if sharp_angle is not None:
         lim = math.radians(sharp_angle)

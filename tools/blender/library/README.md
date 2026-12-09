@@ -21,7 +21,7 @@ yeniden modelleme, ana dosyayı açıp üzerinden devam et.**
 | `fx.py` | Mermi, namlu çakması, isabet, toz patlaması. |
 | `base.py` | Üs: 2.5D, tek kapılı kale + halka yol (iki katman, eğik kamera). |
 | `ui.py` | Düğme, ikonlar, menzil halkası, hedef işareti, yıldız. Sistem Python'u + PIL. |
-| `units.py` | Yedi düşman birliği. |
+| `units.py` | Yedi düşman birliği (2D sprite + `build_3d()` FBX, UV1 yürüyüş şeması dosya başında). |
 | `tiles.py` | Zemin döşemeleri. Blender değil, sistem Python'u + PIL ile çalışır. |
 
 `.blend` dosyası bilinçli olarak `Assets/` dışında: Unity içerideki
@@ -72,7 +72,7 @@ yeniden kurarlar, başka asset'lere dokunmazlar.
 | Namlu çakmaları | `FX_fx_{battery,ambush,beam}_muzzle` | `Sprites/Frontline/fx_*_muzzle.png` | `fx.py` | yok (Aşama 8) |
 | İsabet patlamaları | `FX_fx_{battery,ambush,beam}_impact` | `Sprites/Frontline/fx_*_impact.png` | `fx.py` | yok (Aşama 8) |
 | Toz patlaması | `FX_fx_scenery_burst` | `Sprites/Frontline/fx_scenery_burst.png` | `fx.py` | yok (Aşama 8) |
-| Birlikler (7 tür) | `UN_infantry`, `UN_scout`, `UN_soldier`, `UN_blind`, `UN_brood`, `UN_queen`, `UN_flyer` | `Sprites/Frontline/u_*.png` | `units.py` | yok (Aşama 6) |
+| Birlikler (7 tür) | `UN_infantry`, `UN_scout`, `UN_soldier`, `UN_blind`, `UN_brood`, `UN_queen`, `UN_flyer` | `Sprites/Frontline/u_*.png` | `units.py` | `out3d/units/{infantry,scout,soldier,blind,brood,queen,flyer}.fbx` (`U3_*`, UV1 yürüyüş) |
 | Üs (yapı + zemin) | `BS_home`, `BS_home_ground` | `Sprites/Frontline/home_base.png`, `home_base_ground.png` | `base.py` | `out3d/base/home_castle.fbx` (+`Door`), `home_gate_leaf.fbx` (menteşe origin), `home_ground.fbx` |
 | Arayüz ve işaretler | (Blender'da değil) | `Resources/UI/*.png`, `Sprites/Frontline/fx_range_ring.png`, `fx_focus_marker.png`, `fx_star.png` | `ui.py` | — |
 | Zemin döşemeleri | (Blender'da değil) | `Sprites/Frontline/tile_*.png` | `tiles.py` | — (arazi shader'ı) |
@@ -126,3 +126,32 @@ fl.cleanup_out3d(); fl.save_library()
   `Door` = (0, 1.0, 0) = `BaseGateGeometry.DoorUp`. Kapı kanadı menteşesi
   (-0.19, 1.005, 0); kanat +X'e uzanır, Z etrafında döner. Halka yol
   `RoadX/RoadY` elipsinde.
+
+### Birlik 3D (units.py `build_3d`)
+```python
+import units
+units.build_3d(preview_dir=r"<klasor>")   # 7 FBX -> out3d/units/ + units_all.png
+fl.cleanup_out3d(); fl.save_library()
+```
+Üçgen (kontur dahil): infantry 432, scout 360, soldier 504, blind 384, brood 448,
+queen 884, flyer 340. Birlik ayak izi <= 0.7, kraliçe <= 1.1; yükseklik <= 0.6
+(kraliçe 0.98). Origin zemin merkezi, burun -Y; flyer gövdesi z~0.45-0.5 (havada).
+Birlikler BACAKLI yürür (tekerlek/palet değil): yürüyüş shader'la, kemik yok.
+
+**UV1 şeması** (ikinci UV kanalı, FBX'te UV0 = palet, UV1 = yürüyüş; geri alınca
+korunduğu doğrulandı). `fl_lib.UV1_PROP`: nesne özel özelliği `uv1 = (kimlik, menteşe)`
+`merge_for_export` içinde UV1'e yazılır; kontur kabuğu aynı değeri taşır.
+- `UV1.x` parça kimliği: 0 gövde (sabit), 1 bacak A, 2 bacak B, 3 kanat/sallanan
+  uzuv (flyer kanatları, kuluçka kapsülleri, izci anteni), 4 kol (piyade kolları,
+  kör kepçe kolları, kraliçe kıskaçları).
+- `UV1.y` menteşe yüksekliği (birim = hücre, taban z=0). Shader parçayı
+  (y_yerel=0, z=UV1.y) noktasından geçen eksen etrafında döndürür: bacak/kol için
+  eksen X (ileri-geri; kol yönü x işaretine göre ters), kanat için eksen Y
+  (yukarı-aşağı çırpma, x işaretine göre simetrik). A ve B ters fazlı.
+- Dört bacaklı birimlerde (kör, kraliçe) A/B çapraz dağıtılmıştır.
+
+Palet: foe/foe_dark/foe_eye dokuda var; `foe_light, foe_glow, pod, pod_dark, tread,
+plate, plate_light, rotor` 32 hücre dolu olduğu için `ALIAS3D` ile eşlenir
+(steel_light, hazard, brass, dirt, rubber, gunmetal, steel_mid, steel_light).
+Doku/`palette_data.py` DEĞİŞMEDİ. Açık lavanta `foe_light` gri-mavi (steel_light)
+çıkar; istenirse sonraki bir aşamada hücre ayrılmalı.
