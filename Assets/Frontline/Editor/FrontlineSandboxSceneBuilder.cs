@@ -69,6 +69,15 @@ namespace Frontline.EditorTools
             mapCamera.narrowWidthCells = 9.5f;
             mapCamera.minVisibleCells = 5f;
 
+            // 9 Aralik 2026 (3D dunya, Asama 1): perspektif kamera. Dar
+            // kademe 55, genis 62 derece egim, FOV 35, yaw +-30. Ortografige
+            // donmek icin perspective = false yeter (bir surum boyunca).
+            mapCamera.perspective = true;
+            camera.orthographic = false;
+            camera.fieldOfView = mapCamera.fieldOfView;
+            camera.nearClipPlane = mapCamera.nearClip;
+            camera.farClipPlane = mapCamera.farClip;
+
             // ── Dunya ───────────────────────────────────────────────
             var worldGo = new GameObject("Battlefield");
             var world = worldGo.AddComponent<Battlefield>();

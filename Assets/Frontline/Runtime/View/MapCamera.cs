@@ -3,7 +3,8 @@ using UnityEngine;
 namespace Frontline.Runtime
 {
     /// <summary>
-    /// Harita icinde gezinme: surukle-kaydir ve yakinlastir.
+    /// Harita icinde gezinme: surukle-kaydir, iki kademeli zoom ve (perspektif
+    /// modda) sinirli yaw donusu.
     ///
     /// Neden gerekli: harita 20'den 30 satira cikti (23 Agu) ve artik
     /// ekrana sigmiyor. Hepsini kadraja sokmak da bir secenekti ama
@@ -18,9 +19,13 @@ namespace Frontline.Runtime
     /// <see cref="DraggedSincePress"/>). Esik olmadan haritayi her
     /// kaydirisinda istemedigin yere kule kuruluyor.
     ///
-    /// Kamera sinirlari haritanin disina TASMAZ: bos zemine bakmak
-    /// oyuncuya nerede oldugunu unutturuyor. Bir eksende gorunum
-    /// haritadan buyukse o eksende ortalanir.
+    /// PERSPEKTIF (3D dunya spec'i, 9 Aralik 2026, bolum 2): kamera zemindeki
+    /// bir odak noktasi etrafinda kurulur, matematik saf
+    /// <see cref="CameraRigMath"/> icindedir. Kademe = odak satirinda gorunen
+    /// zemin genisligi (dar 9,5 hucre, genis haritanin tam genisligi); kademe
+    /// degisince mesafe ve egim birlikte yumusar. Yaw +-maxYaw ile sinirli.
+    /// <see cref="perspective"/> = false eski ortografik davranisa doner
+    /// (bir surum boyunca geri donus noktasi).
     /// </summary>
     public sealed class MapCamera : MonoBehaviour
     {
@@ -28,7 +33,8 @@ namespace Frontline.Runtime
         public Camera targetCamera;
 
         [Tooltip("Kadrajda en az kac hucre YUKSEKLIK gorunecek (en yakin " +
-                 "zoom). Cok kucultmek oyuncuyu haritada kaybediyor.")]
+                 "zoom). Cok kucultmek oyuncuyu haritada kaybediyor. " +
+                 "Yalnizca ortografik mod.")]
         public float minVisibleCells = 10f;
 
         [Tooltip("Acilista kadrajin genisligi kac hucre olsun. Dikey " +
@@ -60,14 +66,70 @@ namespace Frontline.Runtime
                  "araliginin ne kadar degismesi gerekir (oran).")]
         public float pinchSwitchRatio = 1.15f;
 
+        [Header("Perspektif kamera (3D dunya, 9 Aralik 2026)")]
+        [Tooltip("false = eski ortografik kamera (geri donus bayragi).")]
+        public bool perspective = true;
+
+        [Tooltip("Dikey gorus acisi (derece). Dar FOV = az bozulma.")]
+        public float fieldOfView = 35f;
+
+        [Tooltip("DAR kademede zeminden egim (derece).")]
+        public float narrowPitch = 55f;
+
+        [Tooltip("GENIS kademede zeminden egim (derece).")]
+        public float widePitch = 62f;
+
+        [Tooltip("Yaw siniri (derece, iki yone).")]
+        public float maxYaw = 30f;
+
+        [Tooltip("Harita kenarindan kac hucre otesi gorunebilir.")]
+        public float overshootCells = 2f;
+
+        [Tooltip("Iki parmak bu kadar derece donerse hareket DONMEYE kilitlenir.")]
+        public float rotateGestureDegrees = 8f;
+
+        [Tooltip("Sag tikla surukleyince piksel basina yaw (derece).")]
+        public float mouseYawDegreesPerPixel = 0.25f;
+
+        [Tooltip("Cift dokunma araligi (saniye): yaw'i sifirlar.")]
+        public float doubleTapSeconds = 0.3f;
+
+        public float nearClip = 1f;
+        public float farClip = 90f;
+
         /// <summary>Su an DAR kademede mi (false = genis).</summary>
         public bool IsNarrow { get; private set; }
+
+        /// <summary>Perspektif modda zemindeki odak noktasi.</summary>
+        public Vector2 Focus => focus;
+
+        /// <summary>Perspektif modda yaw (derece).</summary>
+        public float Yaw => yaw;
 
         private float targetSize;
         private float sizeVelocity;
         private bool pinchSwitched;
 
-        [Tooltip("Kenarlarda birakilacak pay (dunya birimi).")]
+        // Perspektif durumu
+        private Vector2 focus;
+        private float distance, targetDistance, distanceVelocity;
+        private float pitch, targetPitch, pitchVelocity;
+        private float yaw;
+
+        private enum PinchMode { None, Zoom, Rotate }
+        private PinchMode pinchMode;
+        private float pinchStartAngle;
+        private float rotateBaseAngle;
+        private float rotateBaseYaw;
+
+        private bool rightDragging;
+        private float rightDragStartX;
+        private float rightDragStartYaw;
+
+        private float lastTapTime = -10f;
+        private Vector2 lastTapScreen;
+
+        [Tooltip("Kenarlarda birakilacak pay (dunya birimi). Yalnizca ortografik.")]
         public float padding = 0.25f;
 
         /// <summary>
@@ -92,9 +154,9 @@ namespace Frontline.Runtime
         /// <summary>
         /// ResetView'in en son hangi en-boy oraniyla hesaplandigi.
         /// Oran degisirse kadraj yeniden kurulmali - aksi halde kamera
-        /// eski orana gore hesaplanmis bir orthographicSize ile kalir ve
-        /// haritanin kenarlari ekran disinda olur. Editorde Game view
-        /// cozunurlugu degistirilince, cihazda ekran dondurulunce olur.
+        /// eski orana gore hesaplanmis bir boyutla kalir ve haritanin
+        /// kenarlari ekran disinda olur. Editorde Game view cozunurlugu
+        /// degistirilince, cihazda ekran dondurulunce olur.
         /// </summary>
         private float fittedAspect;
 
@@ -120,23 +182,39 @@ namespace Frontline.Runtime
         }
 
         /// <summary>
-        /// Acilis kadraji: genislik haritayi doldurur ve kamera USUN
-        /// oldugu alta oturur. Oyuncu kendi ussunu gormeden basliyorsa
-        /// ilk dalgada nereye bakacagini bilemiyor.
+        /// Acilis kadraji: DAR kademe ve kamera USUN oldugu alta oturur.
+        /// Oyuncu kendi ussunu gormeden basliyorsa ilk dalgada nereye
+        /// bakacagini bilemiyor.
         /// </summary>
         public void ResetView()
         {
             if (world == null || world.Grid == null || targetCamera == null) return;
 
-            targetCamera.orthographic = true;
-
             // Acilis DAR kademede: objeler okunur boyutta olsun (2 Eylul
             // geri bildirimi), oyuncu isterse genise acar.
             IsNarrow = true;
+            fittedAspect = Aspect();
+
+            if (perspective)
+            {
+                targetCamera.orthographic = false;
+                targetCamera.fieldOfView = fieldOfView;
+                targetCamera.nearClipPlane = nearClip;
+                targetCamera.farClipPlane = farClip;
+
+                targetDistance = distance = DistanceForLevel(true);
+                targetPitch = pitch = PitchForLevel(true);
+                distanceVelocity = pitchVelocity = 0f;
+                yaw = 0f;
+
+                MoveTo(new Vector2(0f, world.Space.Origin.y));
+                return;
+            }
+
+            targetCamera.orthographic = true;
             targetSize = SizeForLevel(IsNarrow);
             targetCamera.orthographicSize = targetSize;
             sizeVelocity = 0f;
-            fittedAspect = Aspect();
 
             Vector2 bottom = new Vector2(0f, world.Space.Origin.y);
             MoveTo(bottom);
@@ -156,32 +234,81 @@ namespace Frontline.Runtime
                 ResetView();
         }
 
+        /// <summary>Bir kademenin odak satirinda gosterdigi genislik (hucre).</summary>
+        private float WidthCellsForLevel(bool narrow)
+        {
+            float wide = wideWidthCells > 0f ? wideWidthCells : world.Grid.Width;
+            return narrow ? Mathf.Min(narrowWidthCells, wide) : wide;
+        }
+
         /// <summary>
-        /// Bir kademenin kamera boyutu. Dikey tutusta GENISLIK sabittir;
-        /// boyut genislikten ve en-boy oranindan turetilir.
+        /// Bir kademenin ortografik kamera boyutu. Dikey tutusta GENISLIK
+        /// sabittir; boyut genislikten ve en-boy oranindan turetilir.
         /// </summary>
         private float SizeForLevel(bool narrow)
         {
-            float wide = wideWidthCells > 0f ? wideWidthCells : world.Grid.Width;
-            float cells = narrow ? Mathf.Min(narrowWidthCells, wide) : wide;
+            float cells = WidthCellsForLevel(narrow);
             return ClampSize(cells * world.Space.CellSize * 0.5f / Aspect());
+        }
+
+        /// <summary>Bir kademenin perspektif mesafesi.</summary>
+        private float DistanceForLevel(bool narrow)
+        {
+            float width = WidthCellsForLevel(narrow) * world.Space.CellSize;
+            return CameraRigMath.DistanceForWidth(width, fieldOfView, Aspect());
+        }
+
+        private float PitchForLevel(bool narrow)
+        {
+            return CameraRigMath.ClampPitch(narrow ? narrowPitch : widePitch);
         }
 
         /// <summary>Kademeyi degistirir; gecis yumusak olur.</summary>
         public void SetZoomLevel(bool narrow)
         {
             IsNarrow = narrow;
+
+            if (perspective)
+            {
+                targetDistance = DistanceForLevel(narrow);
+                targetPitch = PitchForLevel(narrow);
+                return;
+            }
+
             targetSize = SizeForLevel(narrow);
+        }
+
+        /// <summary>Yaw'i ayarlar (+-maxYaw ile sinirli). Yalnizca perspektif.</summary>
+        public void SetYaw(float degrees)
+        {
+            if (!perspective) return;
+            yaw = CameraRigMath.ClampYaw(degrees, maxYaw);
+            MoveTo(focus);
         }
 
         private void ApplyZoomSmoothing()
         {
+            if (perspective)
+            {
+                if (targetDistance <= 0f) return;
+                if (Mathf.Abs(distance - targetDistance) < 0.001f &&
+                    Mathf.Abs(pitch - targetPitch) < 0.001f) return;
+
+                // Oyun hizi (x2, duraklat) kamerayi etkilememeli.
+                float dt = Time.unscaledDeltaTime;
+                distance = Mathf.SmoothDamp(distance, targetDistance, ref distanceVelocity,
+                                            zoomSmoothSeconds, Mathf.Infinity, dt);
+                pitch = Mathf.SmoothDamp(pitch, targetPitch, ref pitchVelocity,
+                                         zoomSmoothSeconds, Mathf.Infinity, dt);
+                MoveTo(focus);
+                return;
+            }
+
             if (targetSize <= 0f) return;
 
             float current = targetCamera.orthographicSize;
             if (Mathf.Abs(current - targetSize) < 0.001f) return;
 
-            // Oyun hizi (x2, duraklat) kamerayi etkilememeli.
             float next = Mathf.SmoothDamp(current, targetSize, ref sizeVelocity,
                                           zoomSmoothSeconds, Mathf.Infinity, Time.unscaledDeltaTime);
             targetCamera.orthographicSize = next;
@@ -201,7 +328,11 @@ namespace Frontline.Runtime
             RefitIfAspectChanged();
 
             if (Input.touchCount >= 2) HandlePinch();
-            else HandleDragAndWheel();
+            else
+            {
+                HandleDragAndWheel();
+                if (perspective) HandleMouseYaw();
+            }
 
             ApplyZoomSmoothing();
         }
@@ -226,6 +357,7 @@ namespace Frontline.Runtime
             if (Input.GetMouseButtonUp(0))
             {
                 dragging = false;
+                if (perspective && !DraggedSincePress) RegisterTap(Input.mousePosition);
                 return;
             }
 
@@ -240,8 +372,50 @@ namespace Frontline.Runtime
             // Kaydirma noktayi PARMAGA yapistirir: basilan dunya noktasi
             // parmagin altinda kalir. Sabit hizli kaydirma daha basit
             // olurdu ama harita parmagin altindan kayiyormus gibi durur.
+            // Perspektifte de gecerli: kamera oteleme yaptigi icin yakalanan
+            // zemin noktasi bir sonraki karede yine parmagin altindadir.
             Vector3 now = ScreenToWorld(Input.mousePosition);
-            MoveTo((Vector2)transform.position - (Vector2)(now - grabWorld));
+            Vector2 delta = (Vector2)(now - grabWorld);
+
+            if (perspective) MoveTo(focus - delta);
+            else MoveTo((Vector2)transform.position - delta);
+        }
+
+        /// <summary>
+        /// Cift dokunma yaw'i sifirlar. Dokunma kule kurmayi ENGELLEMEZ;
+        /// yalnizca kamerayi kuzeye cevirir.
+        /// </summary>
+        private void RegisterTap(Vector2 screen)
+        {
+            float now = Time.unscaledTime;
+            if (now - lastTapTime <= doubleTapSeconds &&
+                Vector2.Distance(screen, lastTapScreen) <= dragThreshold * 3f)
+            {
+                if (Mathf.Abs(yaw) > 0.01f) SetYaw(0f);
+                lastTapTime = -10f;
+                return;
+            }
+
+            lastTapTime = now;
+            lastTapScreen = screen;
+        }
+
+        /// <summary>Fare: sag tikla yatay surukleme yaw'i dondurur.</summary>
+        private void HandleMouseYaw()
+        {
+            if (Input.GetMouseButtonDown(1))
+            {
+                rightDragging = true;
+                rightDragStartX = Input.mousePosition.x;
+                rightDragStartYaw = yaw;
+                return;
+            }
+
+            if (!Input.GetMouseButton(1)) { rightDragging = false; return; }
+            if (!rightDragging) return;
+
+            float dx = Input.mousePosition.x - rightDragStartX;
+            SetYaw(rightDragStartYaw - dx * mouseYawDegreesPerPixel);
         }
 
         private void HandlePinch()
@@ -253,23 +427,53 @@ namespace Frontline.Runtime
             DraggedSincePress = true;
             dragging = false;
 
-            float distance = Vector2.Distance(a.position, b.position);
+            float distanceNow = Vector2.Distance(a.position, b.position);
+            Vector2 span = b.position - a.position;
+            float angle = Mathf.Atan2(span.y, span.x) * Mathf.Rad2Deg;
 
             if (pinchStartDistance <= 0f || a.phase == TouchPhase.Began || b.phase == TouchPhase.Began)
             {
-                pinchStartDistance = distance;
+                pinchStartDistance = distanceNow;
                 pinchStartSize = targetCamera.orthographicSize;
+                pinchStartAngle = angle;
                 pinchSwitched = false;
+                pinchMode = PinchMode.None;
                 return;
             }
 
-            if (distance <= 1f || pinchSwitched) return;
+            if (distanceNow <= 1f) return;
+
+            // Bir hareket zoom VEYA donmeye kilitlenir: ikisi birden
+            // olursa parmak acilirken harita da doner ve oyuncu kaybolur.
+            if (pinchMode == PinchMode.Rotate)
+            {
+                float turned = Mathf.DeltaAngle(rotateBaseAngle, angle);
+                // Parmaklar saat yonunun tersine donunce harita da ayni
+                // yone donsun: kamera ters yone doner.
+                SetYaw(rotateBaseYaw - turned);
+                return;
+            }
+
+            if (pinchSwitched) return;
 
             // Iki kademe: parmaklar yeterince acilinca DAR, kapaninca GENIS.
             // Bir harekette en fazla bir gecis - yoksa esikte titrer.
-            float ratio = distance / pinchStartDistance;
-            if (ratio >= pinchSwitchRatio) { SetZoomLevel(true); pinchSwitched = true; }
-            else if (ratio <= 1f / pinchSwitchRatio) { SetZoomLevel(false); pinchSwitched = true; }
+            float ratio = distanceNow / pinchStartDistance;
+            if (ratio >= pinchSwitchRatio)
+            {
+                SetZoomLevel(true); pinchSwitched = true; pinchMode = PinchMode.Zoom;
+            }
+            else if (ratio <= 1f / pinchSwitchRatio)
+            {
+                SetZoomLevel(false); pinchSwitched = true; pinchMode = PinchMode.Zoom;
+            }
+            else if (perspective &&
+                     Mathf.Abs(Mathf.DeltaAngle(pinchStartAngle, angle)) > rotateGestureDegrees)
+            {
+                pinchMode = PinchMode.Rotate;
+                rotateBaseAngle = angle;
+                rotateBaseYaw = yaw;
+            }
         }
 
         private Vector3 ScreenToWorld(Vector3 screen)
@@ -282,9 +486,19 @@ namespace Frontline.Runtime
             return new Vector3(ground.x, ground.y, 0f);
         }
 
-        /// <summary>Kamerayi harita sinirlari icinde kalacak sekilde tasir.</summary>
+        /// <summary>
+        /// Kamerayi harita sinirlari icinde kalacak sekilde tasir.
+        /// Perspektifte arguman zemindeki ODAK noktasidir; ortografikte
+        /// kamera merkezi (ikisi ortografikte ayni sey).
+        /// </summary>
         private void MoveTo(Vector2 center)
         {
+            if (perspective)
+            {
+                MoveFocus(center);
+                return;
+            }
+
             float halfHeight = targetCamera.orthographicSize;
             float halfWidth = halfHeight * Aspect();
 
@@ -293,6 +507,25 @@ namespace Frontline.Runtime
                                           halfWidth - padding, halfHeight - padding);
 
             transform.position = new Vector3(clamped.x, clamped.y, transform.position.z);
+        }
+
+        private void MoveFocus(Vector2 desired)
+        {
+            float near, far;
+            CameraRigMath.GroundExtents(pitch, fieldOfView, distance, out near, out far);
+            if (far > farClip) far = farClip;
+
+            // Odak satirindaki yari genislik (kademe tanimi).
+            float halfWidth = distance * Mathf.Tan(fieldOfView * 0.5f * Mathf.Deg2Rad) * Aspect();
+
+            Rect map = new Rect(world.Space.Origin,
+                                new Vector2(world.Space.WorldWidth, world.Space.WorldHeight));
+
+            focus = CameraRigMath.ClampFocusRotated(desired, map, yaw, near, far, halfWidth,
+                                                    overshootCells * world.Space.CellSize);
+
+            transform.SetPositionAndRotation(CameraRigMath.Position(focus, pitch, yaw, distance),
+                                             CameraRigMath.Rotation(pitch, yaw));
         }
 
         private float ClampSize(float size)
@@ -314,13 +547,14 @@ namespace Frontline.Runtime
         }
 
         /// <summary>
-        /// Kamera merkezini harita dikdortgeninin icinde tutar.
+        /// Kamera merkezini harita dikdortgeninin icinde tutar (ortografik).
         /// Gorunum bir eksende haritadan genisse o eksende ORTALANIR -
         /// aksi halde kamera kenara yapisip haritanin yarisini bos
         /// birakirdi.
         ///
         /// Saf fonksiyon: kamerasiz test edilebilsin diye disarida
-        /// (bkz. MapCameraTests).
+        /// (bkz. MapCameraTests). Perspektif karsiligi:
+        /// <see cref="CameraRigMath.ClampFocus(Vector2, Rect, Rect, float)"/>.
         /// </summary>
         public static Vector2 ClampCenter(Vector2 center, Vector2 origin,
                                           float worldWidth, float worldHeight,
