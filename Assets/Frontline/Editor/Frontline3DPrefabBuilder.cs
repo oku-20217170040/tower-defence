@@ -31,6 +31,73 @@ namespace Frontline.EditorTools
         // Golge ATMAYAN yer ortusu: yerde yatan, golgesi gorunmeyen seyler.
         private static readonly string[] NoShadowGroups = { "grass", "flowers", "craters" };
 
+        /// <summary>
+        /// Blender ciktisini (tools/blender/out3d_vN, yoksa out3d) Art3D'ye
+        /// kopyalar, sonra prefablari uretir. Dosya adlarindan bagimsizdir:
+        /// ne gelirse grup/ad.fbx olarak ayni yere gider; ArtLibrary esleme
+        /// FrontlineSandboxSceneBuilder'dadir ve eksik dosyada bos kalir.
+        /// </summary>
+        [MenuItem("Frontline/3D Blender Ciktisini Esitle + Prefab Uret")]
+        public static void SyncAndBuild()
+        {
+            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            string src = FindLatestBlenderOutput(projectRoot);
+            int copied = 0;
+            if (src == null)
+            {
+                Debug.LogWarning("[Frontline3D] tools/blender/out3d* bulunamadi; yalnizca prefab uretilecek.");
+            }
+            else
+            {
+                string dst = Path.Combine(projectRoot, ArtRoot);
+                foreach (string file in Directory.GetFiles(src, "*.*", SearchOption.AllDirectories))
+                {
+                    string ext = Path.GetExtension(file).ToLowerInvariant();
+                    string rel = file.Substring(src.Length).TrimStart('\\', '/');
+                    bool isFbx = ext == ".fbx";
+                    bool isPalette = ext == ".png" && !rel.Contains("\\") && !rel.Contains("/");
+                    if (!isFbx && !isPalette) continue;
+
+                    string target = Path.Combine(dst, isPalette ? Path.Combine("Textures", rel) : rel);
+                    Directory.CreateDirectory(Path.GetDirectoryName(target));
+                    if (File.Exists(target) && FilesEqual(file, target)) continue;
+                    File.Copy(file, target, true);
+                    copied++;
+                }
+                Debug.Log("[Frontline3D] " + copied + " dosya kopyalandi: " + src);
+            }
+
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            BuildAll();
+        }
+
+        private static string FindLatestBlenderOutput(string projectRoot)
+        {
+            string blender = Path.Combine(projectRoot, "tools", "blender");
+            if (!Directory.Exists(blender)) return null;
+            string best = null;
+            int bestVersion = -1;
+            foreach (string dir in Directory.GetDirectories(blender, "out3d*"))
+            {
+                string name = Path.GetFileName(dir);
+                int v = 1;
+                int idx = name.IndexOf("_v", System.StringComparison.OrdinalIgnoreCase);
+                if (idx >= 0) int.TryParse(name.Substring(idx + 2), out v);
+                if (v > bestVersion) { bestVersion = v; best = dir; }
+            }
+            return best;
+        }
+
+        private static bool FilesEqual(string a, string b)
+        {
+            var fa = new FileInfo(a);
+            var fb = new FileInfo(b);
+            if (fa.Length != fb.Length) return false;
+            byte[] x = File.ReadAllBytes(a), y = File.ReadAllBytes(b);
+            for (int i = 0; i < x.Length; i++) if (x[i] != y[i]) return false;
+            return true;
+        }
+
         [MenuItem("Frontline/3D Prefablarini Uret")]
         public static void BuildAll()
         {

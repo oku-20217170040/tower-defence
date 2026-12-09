@@ -96,6 +96,9 @@ namespace Frontline.Runtime
 
         public int sortingOrder = 15;
 
+        [Tooltip("3D kule modelinin hucreye orani (model 1 hucre = 1 birim olculu).")]
+        public float towerModelScale = 1f;
+
         public TowerKind Selected { get; private set; } = TowerKind.Battery;
 
         private void Awake()
@@ -297,9 +300,11 @@ namespace Frontline.Runtime
             Sprite platformSprite = null;
             float rotationOffset = 0f;
             Color color = ColorFor(kind);
+            Vector3 mountLocal = Vector3.zero;
 
             ArtLibrary art = ArtLibrary.Instance;
             ArtLibrary.TowerArt entry;
+            GameObject basePrefab3D = null, turretPrefab3D = null;
 
             if (art != null && art.TryGetTower(kind, out entry))
             {
@@ -316,17 +321,36 @@ namespace Frontline.Runtime
                 rotationOffset = entry.rotationOffset;
                 if (entry.scale > 0f) scale = entry.scale;
                 color = entry.tint.a > 0f ? entry.tint : Color.white;
+
+                if (entry.basePrefab != null && entry.levelTurretPrefabs != null &&
+                    entry.levelTurretPrefabs.Length > 0 && entry.levelTurretPrefabs[0] != null)
+                {
+                    basePrefab3D = entry.basePrefab;
+                    turretPrefab3D = entry.levelTurretPrefabs[0];
+                }
             }
 
+            // 3D yolu: model 1 hucre = 1 birim olculuyor (spec 5); sprite
+            // carpanlari (cerceve payi, siluet) burada gecerli DEGIL.
+            bool model3D = basePrefab3D != null && turretPrefab3D != null;
+            if (model3D) scale = towerModelScale;
+
             float diameter = world.Space.CellSize * scale;
-            go.transform.localScale = new Vector3(diameter, diameter, 1f);
+            go.transform.localScale = new Vector3(diameter, diameter, model3D ? diameter : 1f);
 
             // Kaide once cizilir ve ASLA donmez.
             // Golge kaymasi hucre boyutuyla olceklenir (bkz. SpriteShadow).
             Vector2 shadowOffset = new Vector2(0.07f, -0.07f) * world.Space.CellSize;
             SpriteRenderer platformRenderer = null;
 
-            if (platformSprite != null)
+            if (model3D)
+            {
+                // Kaide: sabit 3D model. Tek malzeme, golgeyi ana isik atar.
+                var platformModel = View3D.Attach(basePrefab3D, go.transform, "Platform");
+                Transform mount = View3D.FindByPrefix(platformModel.transform, "Mount");
+                mountLocal = mount != null ? mount.localPosition : new Vector3(0f, 0f, -0.36f);
+            }
+            else if (platformSprite != null)
             {
                 var platformGo = new GameObject("Platform");
                 platformGo.transform.SetParent(go.transform, false);
@@ -345,10 +369,22 @@ namespace Frontline.Runtime
             var turretGo = new GameObject("Turret");
             turretGo.transform.SetParent(go.transform, false);
 
-            var renderer = turretGo.AddComponent<SpriteRenderer>();
-            renderer.sprite = turretSprite;
-            renderer.sortingOrder = sortingOrder + 2;
-            renderer.color = color;
+            SpriteRenderer renderer = null;
+            GameObject turretModel = null;
+            if (model3D)
+            {
+                // Tutamak 'Mount' noktasinda; TowerTurret/Recoil bu yerel
+                // konumu taban alir (AddComponent'ten ONCE ayarlanmali).
+                turretGo.transform.localPosition = mountLocal;
+                turretModel = View3D.Attach(turretPrefab3D, turretGo.transform, "Model");
+            }
+            else
+            {
+                renderer = turretGo.AddComponent<SpriteRenderer>();
+                renderer.sprite = turretSprite;
+                renderer.sortingOrder = sortingOrder + 2;
+                renderer.color = color;
+            }
 
             // Taretin kaideye dusen golgesi: kaide ile taret arasinda cizilir.
             // Yalnizca iki parcali (kaideli) kulelerde - tek sprite'li eski
@@ -387,12 +423,28 @@ namespace Frontline.Runtime
                 weapon.fx = TowerFx.For(kind);
                 weapon.visualScale = diameter;
 
+                if (model3D)
+                {
+                    // Namlu ucu modelden okunur (Muzzle bos objesi): cakma ve
+                    // mermi gercek namludan dogar. Yatay uzaklik + yukseklik.
+                    Transform muzzle = View3D.FindByPrefix(turretModel.transform, "Muzzle");
+                    if (muzzle != null)
+                    {
+                        Vector3 m = mountLocal + muzzle.localPosition;
+                        weapon.fx.muzzleOffset = new Vector2(m.x, m.y).magnitude;
+                        weapon.muzzleHeight = -m.z * diameter;
+                    }
+                }
+
                 ArtLibrary.FxArt fxArt;
                 if (art != null && art.TryGetFx(kind, out fxArt))
                 {
                     weapon.bulletSprite = fxArt.bullet;
                     weapon.muzzleSprite = fxArt.muzzle;
                     weapon.impactSprite = fxArt.impact;
+                    weapon.bulletPrefab = fxArt.bulletPrefab;
+                    weapon.muzzlePrefab = fxArt.muzzlePrefab;
+                    weapon.impactPrefab = fxArt.impactPrefab;
                 }
             }
 
@@ -407,7 +459,7 @@ namespace Frontline.Runtime
                 turret.degreesPerSecond = kind == TowerKind.Battery ? 260f : 420f;
 
                 // Radar etkisindeki kule ara ara parlar (bkz. AuraFeedback).
-                AuraFeedback.Attach(go, weapon, renderer);
+                AuraFeedback.Attach(go, weapon, renderer, model3D);
 
                 // Ates aninda geri tepme: TowerWeapon kendi Recoil()'ini
                 // burada baglanan turret uzerinden cagirir (3 Eylul 2026
@@ -420,12 +472,13 @@ namespace Frontline.Runtime
             // calisir) ve Zaman Bozulmasi etki alanini zeminde gosterir.
             if (weapon == null)
                 SupportFeedback.Attach(go, tower, turretGo.transform,
-                                       world.Space.CellSize, sortingOrder - 2);
+                                       world.Space.CellSize, sortingOrder - 2, model3D);
 
             // Yukseltme sisteminin (Emplacement.Upgrade) sprite/sayi
             // degistirebilmesi icin referanslari birakir; seviye 1 sayilarini
             // da burada uygular (Emplacement.ApplyStats).
             tower.BindVisual(renderer, weapon);
+            if (model3D) tower.BindModel(turretGo.transform, turretModel);
 
             // Yildiz rozeti (referans oyundaki gibi, seviye gostergesi):
             // kule sprite'inin USTUNE bindirilir. go.transform.localScale
@@ -434,9 +487,11 @@ namespace Frontline.Runtime
             // orantisiz devasa/minik gorunurdu.
             var starsGo = new GameObject("Stars");
             starsGo.transform.SetParent(go.transform, false);
-            starsGo.transform.localPosition = new Vector3(0f, 0.62f, 0f);
+            starsGo.transform.localPosition = model3D ? new Vector3(0f, 0.2f, -1.0f) : new Vector3(0f, 0.62f, 0f);
             float inv = diameter > 0.0001f ? 1f / diameter : 1f;
             starsGo.transform.localScale = new Vector3(inv, inv, 1f);
+            // 3D: yildizlar zemine yatmaz, kameraya doner.
+            if (model3D) starsGo.AddComponent<FaceCamera>();
 
             var stars = starsGo.AddComponent<TowerStars>();
             // Yildiz gorseli kutuphaneden gelir (tools/blender/library/ui.py);
@@ -462,6 +517,16 @@ namespace Frontline.Runtime
             // OYUNCU o kuleyi SECTIGINDE gorunur (bkz. RangeRingView /
             // TowerSelection) - "hangi kulenin uzerine tiklasam onun
             // kapsama alanini gormek istiyorum, onun disinda gizli olsun."
+
+            // Kurulum "pop" + toz (spec 6). Meta kademeleri Upgrade ile pop'u
+            // zaten tetikler; burada son durumdan yeniden baslar.
+            if (model3D)
+            {
+                PopScale.Play(go);
+                if (art != null)
+                    View3D.SpawnFx(art.dustPrefab, go.transform.position, Quaternion.identity,
+                                   diameter, 0.5f, FxProp.Mode.PuffAndShrink);
+            }
 
             Debug.Log("[TowerPlacer] " + kind + " kuruldu, hucre=" + cell);
             return tower;

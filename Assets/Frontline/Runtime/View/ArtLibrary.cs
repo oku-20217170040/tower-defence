@@ -44,6 +44,10 @@ namespace Frontline.Runtime
             [Tooltip("Sprite'a uygulanacak renk. Alpha 0 ise sprite kendi " +
                      "renkleriyle cizilir (Blender render'i icin dogrusu bu).")]
             public Color tint;
+
+            [Tooltip("3D birlik prefab'i (Prefabs3D/units). Doluysa sprite yerine bu " +
+                     "kullanilir; bos ise sprite yolu (yedek).")]
+            public GameObject prefab;
         }
 
         [System.Serializable]
@@ -79,6 +83,14 @@ namespace Frontline.Runtime
 
             [Tooltip("Alpha 0 ise sprite kendi renkleriyle cizilir.")]
             public Color tint;
+
+            [Tooltip("3D SABIT kaide prefab'i (icinde 'Mount' bos objesi). Doluysa " +
+                     "kule 3D kurulur; bos ise sprite yolu (yedek).")]
+            public GameObject basePrefab;
+
+            [Tooltip("3D DONEN taret prefab'lari: [0]=L1, [1]=L2, [2]=L3 (icinde " +
+                     "'Muzzle' bos objesi, silahsiz turlerde yok).")]
+            public GameObject[] levelTurretPrefabs;
         }
 
         /// <summary>
@@ -100,6 +112,15 @@ namespace Frontline.Runtime
 
             [Tooltip("Hedefte patlayan carpma efekti.")]
             public Sprite impact;
+
+            [Tooltip("3D mermi prefab'i (namlu -Y yonunde). Bos ise sprite.")]
+            public GameObject bulletPrefab;
+
+            [Tooltip("3D namlu cakmasi prefab'i. Bos ise sprite.")]
+            public GameObject muzzlePrefab;
+
+            [Tooltip("3D carpma patlamasi prefab'i. Bos ise sprite.")]
+            public GameObject impactPrefab;
         }
 
         [Tooltip("Tur basina birlik gorseli. Listede olmayan tur daireye duser.")]
@@ -128,6 +149,46 @@ namespace Frontline.Runtime
 
         [Tooltip("Alpha 0 ise sprite kendi renkleriyle cizilir.")]
         public Color baseTint;
+
+        [Header("3D prefab'lar (bos ise sprite yolu)")]
+        [Tooltip("3D us kalesi (icinde Door / Portcullis / HitFx / FlagTop bos objeleri).")]
+        public GameObject basePrefab;
+
+        [Tooltip("Us kapi kanadi (menteseli acilir).")]
+        public GameObject baseGateLeafPrefab;
+
+        [Tooltip("Usun zemin katmani (halka yol + kapi rampasi).")]
+        public GameObject baseGroundPrefab;
+
+        [Tooltip("Kule kurulum/yukseltme tozu.")]
+        public GameObject dustPrefab;
+
+        [Tooltip("Birlik olum kivilcimi.")]
+        public GameObject deathPrefab;
+
+        [Tooltip("Zemine yatan menzil halkasi (yaricap 1 birim).")]
+        public GameObject rangeRingPrefab;
+
+        [Tooltip("Zaman bozulmasi kubbesi.")]
+        public GameObject slowDomePrefab;
+
+        [Tooltip("Radar dalgasi halkasi.")]
+        public GameObject radarWavePrefab;
+
+        [Tooltip("Yanan krater alevi.")]
+        public GameObject craterFlamePrefab;
+
+        [Tooltip("Dogal ortu: agaclar (kucuk, buyuk, cam), kayalar, kraterler, daglar.")]
+        public GameObject[] treePrefabs;
+        public GameObject[] rockPrefabs;
+        public GameObject[] craterPrefabs;
+        public GameObject[] mountainPrefabs;
+
+        [Tooltip("Birlesik (yikilmaz) dekor: calilar, cicekler, cimen tutamlari, ucurumlar.")]
+        public GameObject[] bushPrefabs;
+        public GameObject[] flowerPrefabs;
+        public GameObject[] grassPrefabs;
+        public GameObject[] cliffPrefabs;
 
         [Header("Harita temasi")]
         [Tooltip("Aktif harita temasi. Default = mevcut davranis (degismedi). " +
@@ -184,7 +245,7 @@ namespace Frontline.Runtime
             {
                 for (int i = 0; i < units.Length; i++)
                 {
-                    if (units[i].type != type || units[i].sprite == null) continue;
+                    if (units[i].type != type || (units[i].sprite == null && units[i].prefab == null)) continue;
 
                     art = units[i];
                     return true;
@@ -219,7 +280,7 @@ namespace Frontline.Runtime
             {
                 for (int i = 0; i < towers.Length; i++)
                 {
-                    if (towers[i].kind != kind || towers[i].sprite == null) continue;
+                    if (towers[i].kind != kind || (towers[i].sprite == null && towers[i].basePrefab == null)) continue;
 
                     art = towers[i];
                     return true;

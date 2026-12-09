@@ -87,6 +87,14 @@ namespace Frontline.Runtime
         public Sprite muzzleSprite;
         public Sprite impactSprite;
 
+        [Header("3D efekt prefab'lari (bos ise sprite)")]
+        public GameObject bulletPrefab;
+        public GameObject muzzlePrefab;
+        public GameObject impactPrefab;
+
+        [Tooltip("3D: namlu ucunun zeminden yuksekligi (dunya birimi). 0 = zemin.")]
+        public float muzzleHeight;
+
         [Tooltip("Kule sprite'inin dunya olcegi. Namlu ucu bununla carpilir.")]
         public float visualScale = 1f;
 

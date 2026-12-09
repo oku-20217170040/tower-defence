@@ -29,7 +29,8 @@ namespace Frontline.Runtime
         private static readonly Color LampColor = new Color(1f, 0.86f, 0.25f, 1f);
         private static readonly Color FlashTint = new Color(0.62f, 0.86f, 1f, 1f);
 
-        public static AuraFeedback Attach(GameObject tower, TowerWeapon weapon, SpriteRenderer turret)
+        public static AuraFeedback Attach(GameObject tower, TowerWeapon weapon, SpriteRenderer turret,
+                                          bool model3D = false)
         {
             var fb = tower.AddComponent<AuraFeedback>();
             fb.weapon = weapon;
@@ -38,7 +39,9 @@ namespace Frontline.Runtime
 
             var lampGo = new GameObject("RadarLamp");
             lampGo.transform.SetParent(tower.transform, false);
-            lampGo.transform.localPosition = new Vector3(0.30f, 0.30f, 0f);
+            lampGo.transform.localPosition = model3D ? new Vector3(0.30f, 0.30f, -0.8f)
+                                                     : new Vector3(0.30f, 0.30f, 0f);
+            if (model3D) lampGo.AddComponent<FaceCamera>();
 
             fb.lamp = lampGo.AddComponent<SpriteRenderer>();
             fb.lamp.sprite = PrimitiveSprites.Circle();

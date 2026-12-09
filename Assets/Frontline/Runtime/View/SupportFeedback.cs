@@ -29,7 +29,8 @@ namespace Frontline.Runtime
         private static readonly Color PingColor = new Color(1f, 0.92f, 0.55f, 1f);
 
         public static SupportFeedback Attach(GameObject go, Emplacement tower, Transform top,
-                                             float cellSize, int groundOrder)
+                                             float cellSize, int groundOrder,
+                                             bool model3D = false)
         {
             var fb = go.AddComponent<SupportFeedback>();
             fb.tower = tower;
@@ -42,6 +43,13 @@ namespace Frontline.Runtime
             fb.field.sprite = PrimitiveSprites.Circle();
             fb.field.sortingOrder = groundOrder;
             fb.field.color = Color.clear;
+            // 3D: alan zeminin hemen ustunde (z-fight olmasin). Sprite disk
+            // zemine yatik cizilir, ebeveyn olcegi LateUpdate'te dengelenir.
+            if (model3D)
+            {
+                float s = go.transform.lossyScale.z;
+                fieldGo.transform.localPosition = new Vector3(0f, 0f, s > 0.0001f ? -0.04f / s : -0.04f);
+            }
             return fb;
         }
 

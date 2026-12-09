@@ -410,6 +410,10 @@ namespace Frontline.EditorTools
 
             art.baseSprite = LoadSprite("home_base");
 
+            // 3D prefab yolu (Frontline/3D Blender Ciktisini Esitle + Prefab Uret
+            // ile uretilir). Prefab yoksa alan bos kalir ve sprite yolu calisir.
+            BindPrefabs3D(art);
+
             // 11 Kasim 2026: us 2.5D ve iki katman (tools/blender/library/base.py).
             // Olcek: yapi kadraji 1,32 model birimi, 1 model birimi = 2,2 hucre
             // -> 2,904 hucre. Zemin dosyasi iki kat genis, ayni olcekle cizilir.
@@ -417,6 +421,91 @@ namespace Frontline.EditorTools
             art.starSprite = LoadSprite("fx_star");
             art.baseScale = 2.904f;
             art.baseTint = own;
+        }
+
+        private static GameObject LoadPrefab(string rel)
+        {
+            return AssetDatabase.LoadAssetAtPath<GameObject>(
+                Frontline3DPrefabBuilder.PrefabRoot + "/" + rel + ".prefab");
+        }
+
+        private static GameObject[] LoadPrefabs(string group, params string[] names)
+        {
+            var list = new System.Collections.Generic.List<GameObject>();
+            foreach (string n in names)
+            {
+                var p = LoadPrefab(group + "/" + n);
+                if (p != null) list.Add(p);
+            }
+            return list.ToArray();
+        }
+
+        /// <summary>
+        /// ArtLibrary'nin 3D prefab alanlarini Prefabs3D'den doldurur. Dosya
+        /// adlari burada TEK yerde eslenir; Blender'dan yeni FBX gelince adlar
+        /// ayni kalirsa hicbir sey degismez, kalmazsa o alan bos kalir (sprite).
+        /// </summary>
+        private static void BindPrefabs3D(ArtLibrary art)
+        {
+            string[] towerPrefix = { "cn", "mg", "rd", "tm", "sn" };
+            TowerKind[] towerKinds =
+            {
+                TowerKind.Battery, TowerKind.Ambush, TowerKind.Decoy,
+                TowerKind.Minefield, TowerKind.Beam
+            };
+
+            for (int i = 0; i < art.towers.Length; i++)
+            {
+                var t = art.towers[i];
+                int idx = System.Array.IndexOf(towerKinds, t.kind);
+                if (idx < 0) continue;
+                string pre = towerPrefix[idx];
+                t.basePrefab = LoadPrefab("towers/" + pre + "_base");
+                t.levelTurretPrefabs = new[]
+                {
+                    LoadPrefab("towers/" + pre + "_L1"),
+                    LoadPrefab("towers/" + pre + "_L2"),
+                    LoadPrefab("towers/" + pre + "_L3"),
+                };
+                art.towers[i] = t;
+            }
+
+            for (int i = 0; i < art.units.Length; i++)
+            {
+                var u = art.units[i];
+                u.prefab = LoadPrefab("units/" + u.type.ToString().ToLowerInvariant());
+                art.units[i] = u;
+            }
+
+            for (int i = 0; i < art.fx.Length; i++)
+            {
+                var f = art.fx[i];
+                string bullet = f.kind == TowerKind.Battery ? "cannon_shell"
+                              : f.kind == TowerKind.Beam ? "sniper_tracer" : "mg_tracer";
+                f.bulletPrefab = LoadPrefab("fx/" + bullet);
+                f.muzzlePrefab = LoadPrefab("fx/muzzle_flash");
+                f.impactPrefab = LoadPrefab("fx/impact_burst");
+                art.fx[i] = f;
+            }
+
+            art.basePrefab = LoadPrefab("base/home_castle");
+            art.baseGateLeafPrefab = LoadPrefab("base/home_gate_leaf");
+            art.baseGroundPrefab = LoadPrefab("base/home_ground");
+            art.dustPrefab = LoadPrefab("fx/dust_cloud");
+            art.deathPrefab = LoadPrefab("fx/death_spark");
+            art.rangeRingPrefab = LoadPrefab("fx/range_ring");
+            art.slowDomePrefab = LoadPrefab("fx/slow_dome");
+            art.radarWavePrefab = LoadPrefab("fx/radar_wave");
+            art.craterFlamePrefab = LoadPrefab("fx/crater_flame");
+
+            art.treePrefabs = LoadPrefabs("trees", "tree_small", "tree_large", "tree_pine");
+            art.rockPrefabs = LoadPrefabs("rocks", "rock_small", "rock_large", "rock_flat");
+            art.craterPrefabs = LoadPrefabs("craters", "crater_a", "crater_b");
+            art.mountainPrefabs = LoadPrefabs("mountains", "mountain_a", "mountain_b", "mountain_c");
+            art.bushPrefabs = LoadPrefabs("bushes", "bush_a", "bush_b", "bush_c");
+            art.flowerPrefabs = LoadPrefabs("flowers", "flower_a", "flower_b", "flower_c");
+            art.grassPrefabs = LoadPrefabs("grass", "grass_a", "grass_b");
+            art.cliffPrefabs = LoadPrefabs("cliffs", "cliff_a", "cliff_b");
         }
 
         private static ArtLibrary.UnitArt MakeUnit(UnitType type, string file, Color tint)

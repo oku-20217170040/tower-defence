@@ -71,6 +71,8 @@ namespace Frontline.Runtime
         public const float SellRefundRatio = 0.6f;
 
         private SpriteRenderer turretRenderer;
+        private Transform turretHolder;     // 3D yolu: tareti tasiyan bos nesne
+        private GameObject turretModel;     // 3D yolu: su anki seviyenin taret modeli
         private TowerWeapon weapon;
         private TowerStars stars;
 
@@ -138,6 +140,16 @@ namespace Frontline.Runtime
         }
 
         /// <summary>
+        /// 3D yolu: taret modelini tasiyan nesneyi ve ilk modeli bildirir.
+        /// Yukseltmede model ArtLibrary'deki seviye prefab'iyla degisir.
+        /// </summary>
+        public void BindModel(Transform holder, GameObject model)
+        {
+            turretHolder = holder;
+            turretModel = model;
+        }
+
+        /// <summary>
         /// TowerPlacer.Place cagirir: yildiz rozetini bu kuleye baglar ve
         /// mevcut seviyeyi (yerlesirken hep 1) hemen gosterir.
         /// </summary>
@@ -173,6 +185,26 @@ namespace Frontline.Runtime
                 {
                     turretRenderer.sprite = entry.levelTurrets[Level - 1];
                 }
+            }
+
+            if (turretHolder != null)
+            {
+                ArtLibrary art3 = ArtLibrary.Instance;
+                ArtLibrary.TowerArt entry3;
+                if (art3 != null && art3.TryGetTower(kind, out entry3) &&
+                    entry3.levelTurretPrefabs != null &&
+                    entry3.levelTurretPrefabs.Length >= Level &&
+                    entry3.levelTurretPrefabs[Level - 1] != null)
+                {
+                    if (turretModel != null) Destroy(turretModel);
+                    turretModel = View3D.Attach(entry3.levelTurretPrefabs[Level - 1], turretHolder);
+                }
+
+                // Yukseltme "pop" + toz (spec 6): 0,25 sn.
+                PopScale.Play(gameObject);
+                if (art3 != null)
+                    View3D.SpawnFx(art3.dustPrefab, transform.position, Quaternion.identity,
+                                   transform.lossyScale.x, 0.5f, FxProp.Mode.PuffAndShrink);
             }
 
             if (stars != null) stars.SetLevel(Level);
