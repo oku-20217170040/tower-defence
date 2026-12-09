@@ -3,6 +3,63 @@ using UnityEngine;
 namespace Frontline.Runtime
 {
     /// <summary>
+    /// Uc kamera kademesi (11 Aralik 2026, docs/notes/2026-12-10-kamera-ve-ui-
+    /// arastirmasi.md bolum 3): Yakin = hassas kurulum, Oyun = ACILIS kademesi,
+    /// Taktik = haritanin tam genisligi. Surekli zoom yok; kademe atlanir.
+    /// </summary>
+    public enum CameraTier { Close = 0, Game = 1, Tactical = 2 }
+
+    /// <summary>
+    /// Kademe tablosu ve mesafeye bagli sabitler. Saf: MapCamera bunlari
+    /// okur, testler (CameraRigMathTests) kamerasiz sinar.
+    /// </summary>
+    public static class CameraTiers
+    {
+        public const int Count = 3;
+        public const CameraTier Opening = CameraTier.Game;
+
+        /// <summary>Dikey gorus acisi: dar FOV = az bozulma, diorama hissi.</summary>
+        public const float FieldOfView = 30f;
+
+        /// <summary>Yaw siniri (derece): dikey koridor okunur kalsin.</summary>
+        public const float MaxYaw = 20f;
+
+        /// <summary>Alt kenarda HUD icin birakilan bosluk (hucre): us alt cubuga yapismasin.</summary>
+        public const float HudMarginCells = 1.5f;
+
+        // Odak satirinda gorunen zemin genisligi (hucre) ve zeminden egim (derece).
+        private static readonly float[] Widths = { 9.5f, 13f, 20f };
+        private static readonly float[] Pitches = { 52f, 58f, 66f };
+
+        public static float WidthCells(CameraTier tier) { return Widths[(int)tier]; }
+        public static float Pitch(CameraTier tier) { return Pitches[(int)tier]; }
+
+        /// <summary>
+        /// Kademeyi bir adim kaydirir (negatif = yaklas, pozitif = uzaklas);
+        /// uclarda kalir. Bir hareket bir adim.
+        /// </summary>
+        public static CameraTier Step(CameraTier tier, int direction)
+        {
+            int next = (int)tier + (direction > 0 ? 1 : direction < 0 ? -1 : 0);
+            if (next < 0) next = 0;
+            if (next > Count - 1) next = Count - 1;
+            return (CameraTier)next;
+        }
+
+        /// <summary>Yakin kesme duzlemi: mesafenin %10'u, en az 1.</summary>
+        public static float Near(float distance) { return Mathf.Max(1f, distance * 0.1f); }
+
+        /// <summary>Uzak kesme duzlemi.</summary>
+        public static float Far(float distance) { return distance * 2.6f; }
+
+        public static float FogStart(float distance) { return distance * 1.15f; }
+        public static float FogEnd(float distance) { return distance * 2.1f; }
+
+        /// <summary>Golge mesafesi: odagin biraz otesine kadar.</summary>
+        public static float ShadowDistance(float distance) { return distance + 25f; }
+    }
+
+    /// <summary>
     /// Perspektif harita kamerasinin saf hesabi (3D dunya spec'i, bolum 2).
     ///
     /// Koordinatlar: zemin dunya XY duzlemi, gokyuzu -Z. Kamera zemindeki

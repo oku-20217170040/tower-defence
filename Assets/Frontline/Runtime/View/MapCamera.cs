@@ -27,6 +27,7 @@ namespace Frontline.Runtime
     /// <see cref="perspective"/> = false eski ortografik davranisa doner
     /// (bir surum boyunca geri donus noktasi).
     /// </summary>
+    [DefaultExecutionOrder(-100)]
     public sealed class MapCamera : MonoBehaviour
     {
         public Battlefield world;
@@ -37,28 +38,11 @@ namespace Frontline.Runtime
                  "Yalnizca ortografik mod.")]
         public float minVisibleCells = 10f;
 
-        [Tooltip("Acilista kadrajin genisligi kac hucre olsun. Dikey " +
-                 "tutuslu oyunda genislik sabittir; 0 ise haritanin tam " +
-                 "genisligi kullanilir.")]
-        public float startVisibleWidthCells;
-
         [Tooltip("Bir dokunusun kaydirma sayilmasi icin gereken piksel. " +
                  "Bunun altindaki hareket kule kurma dokunusudur.")]
         public float dragThreshold = 12f;
 
-        [Tooltip("Fare tekerlegi hassasiyeti. KULLANILMIYOR: zoom artik iki " +
-                 "kademeli (bkz. narrowWidthCells).")]
-        public float wheelZoomSpeed = 3f;
-
-        [Header("Iki kademeli zoom (11 Kasim 2026)")]
-        [Tooltip("GENIS kademe: kadrajin genisligi kac hucre. 0 = haritanin " +
-                 "tam genisligi.")]
-        public float wideWidthCells;
-
-        [Tooltip("DAR kademe: kadrajin genisligi kac hucre. Genisin biraz " +
-                 "darligi - cok yakin olmamali, yoksa sikiyor.")]
-        public float narrowWidthCells = 9.5f;
-
+        [Header("Uc kademe (11 Aralik 2026)")]
         [Tooltip("Kademe degisiminin yumusama suresi (saniye).")]
         public float zoomSmoothSeconds = 0.18f;
 
@@ -70,17 +54,12 @@ namespace Frontline.Runtime
         [Tooltip("false = eski ortografik kamera (geri donus bayragi).")]
         public bool perspective = true;
 
-        [Tooltip("Dikey gorus acisi (derece). Dar FOV = az bozulma.")]
-        public float fieldOfView = 35f;
-
-        [Tooltip("DAR kademede zeminden egim (derece).")]
-        public float narrowPitch = 55f;
-
-        [Tooltip("GENIS kademede zeminden egim (derece).")]
-        public float widePitch = 62f;
+        [Tooltip("Dikey gorus acisi (derece). Dar FOV = az bozulma. Kademe " +
+                 "tablosu CameraTiers'ta.")]
+        public float fieldOfView = CameraTiers.FieldOfView;
 
         [Tooltip("Yaw siniri (derece, iki yone).")]
-        public float maxYaw = 30f;
+        public float maxYaw = CameraTiers.MaxYaw;
 
         [Tooltip("Harita kenarindan kac hucre otesi gorunebilir.")]
         public float overshootCells = 2f;
@@ -94,14 +73,21 @@ namespace Frontline.Runtime
         [Tooltip("Cift dokunma araligi (saniye): yaw'i sifirlar.")]
         public float doubleTapSeconds = 0.3f;
 
-        [Tooltip("Sis/far kameranin mesafesine gore ayarlansin (beyaz pus duzeltmesi).")]
+        [Tooltip("Sis/far/golge kameranin mesafesine gore ayarlansin (CameraTiers formulleri).")]
         public bool fogFollowsCamera = true;
 
-        public float nearClip = 1f;
-        public float farClip = 90f;
+        /// <summary>Su anki kademe (Yakin / Oyun / Taktik).</summary>
+        public CameraTier Tier { get; private set; } = CameraTiers.Opening;
 
-        /// <summary>Su an DAR kademede mi (false = genis).</summary>
-        public bool IsNarrow { get; private set; }
+        /// <summary>Kamera - odak mesafesi (dunya birimi).</summary>
+        public float Distance => distance;
+
+        /// <summary>Kademe degisince tetiklenir (UI ipucu, test).</summary>
+        public event System.Action<CameraTier> TierChanged;
+
+        private static System.Reflection.PropertyInfo shadowDistanceProp;
+        private static bool shadowDistanceLooked;
+        private static float originalShadowDistance = float.NaN;
 
         /// <summary>Perspektif modda zemindeki odak noktasi.</summary>
         public Vector2 Focus => focus;
@@ -182,6 +168,7 @@ namespace Frontline.Runtime
 
         private void OnDestroy()
         {
+            RestoreShadowDistance();
             if (Instance == this) Instance = null;
             if (world != null) world.WorldRebuilt -= ResetView;
         }
@@ -195,20 +182,18 @@ namespace Frontline.Runtime
         {
             if (world == null || world.Grid == null || targetCamera == null) return;
 
-            // Acilis DAR kademede: objeler okunur boyutta olsun (2 Eylul
-            // geri bildirimi), oyuncu isterse genise acar.
-            IsNarrow = true;
+            // Acilis OYUN kademesinde (13 hucre, 58 derece): "kamera cok
+            // yakin" geri bildirimi; Yakin kademe oyuncunun istegine kalir.
+            Tier = CameraTiers.Opening;
             fittedAspect = Aspect();
 
             if (perspective)
             {
                 targetCamera.orthographic = false;
                 targetCamera.fieldOfView = fieldOfView;
-                targetCamera.nearClipPlane = nearClip;
-                targetCamera.farClipPlane = farClip;
 
-                targetDistance = distance = DistanceForLevel(true);
-                targetPitch = pitch = PitchForLevel(true);
+                targetDistance = distance = DistanceForTier(Tier);
+                targetPitch = pitch = PitchForTier(Tier);
                 distanceVelocity = pitchVelocity = 0f;
                 yaw = 0f;
 
@@ -217,7 +202,7 @@ namespace Frontline.Runtime
             }
 
             targetCamera.orthographic = true;
-            targetSize = SizeForLevel(IsNarrow);
+            targetSize = SizeForTier(Tier);
             targetCamera.orthographicSize = targetSize;
             sizeVelocity = 0f;
 
@@ -240,47 +225,56 @@ namespace Frontline.Runtime
         }
 
         /// <summary>Bir kademenin odak satirinda gosterdigi genislik (hucre).</summary>
-        private float WidthCellsForLevel(bool narrow)
+        private float WidthCellsForTier(CameraTier tier)
         {
-            float wide = wideWidthCells > 0f ? wideWidthCells : world.Grid.Width;
-            return narrow ? Mathf.Min(narrowWidthCells, wide) : wide;
+            return CameraTiers.WidthCells(tier);
         }
 
         /// <summary>
         /// Bir kademenin ortografik kamera boyutu. Dikey tutusta GENISLIK
         /// sabittir; boyut genislikten ve en-boy oranindan turetilir.
         /// </summary>
-        private float SizeForLevel(bool narrow)
+        private float SizeForTier(CameraTier tier)
         {
-            float cells = WidthCellsForLevel(narrow);
+            float cells = WidthCellsForTier(tier);
             return ClampSize(cells * world.Space.CellSize * 0.5f / Aspect());
         }
 
         /// <summary>Bir kademenin perspektif mesafesi.</summary>
-        private float DistanceForLevel(bool narrow)
+        private float DistanceForTier(CameraTier tier)
         {
-            float width = WidthCellsForLevel(narrow) * world.Space.CellSize;
+            float width = WidthCellsForTier(tier) * world.Space.CellSize;
             return CameraRigMath.DistanceForWidth(width, fieldOfView, Aspect());
         }
 
-        private float PitchForLevel(bool narrow)
+        private float PitchForTier(CameraTier tier)
         {
-            return CameraRigMath.ClampPitch(narrow ? narrowPitch : widePitch);
+            return CameraRigMath.ClampPitch(CameraTiers.Pitch(tier));
         }
 
         /// <summary>Kademeyi degistirir; gecis yumusak olur.</summary>
-        public void SetZoomLevel(bool narrow)
+        public void SetTier(CameraTier tier)
         {
-            IsNarrow = narrow;
+            bool changed = tier != Tier;
+            Tier = tier;
 
             if (perspective)
             {
-                targetDistance = DistanceForLevel(narrow);
-                targetPitch = PitchForLevel(narrow);
-                return;
+                targetDistance = DistanceForTier(tier);
+                targetPitch = PitchForTier(tier);
+            }
+            else
+            {
+                targetSize = SizeForTier(tier);
             }
 
-            targetSize = SizeForLevel(narrow);
+            if (changed && TierChanged != null) TierChanged(tier);
+        }
+
+        /// <summary>Bir kademe yaklas (-1) ya da uzaklas (+1).</summary>
+        public void StepTier(int direction)
+        {
+            SetTier(CameraTiers.Step(Tier, direction));
         }
 
         /// <summary>Yaw'i ayarlar (+-maxYaw ile sinirli). Yalnizca perspektif.</summary>
@@ -352,7 +346,7 @@ namespace Frontline.Runtime
 
             float wheel = Input.mouseScrollDelta.y;
             if (Mathf.Abs(wheel) > 0.01f)
-                SetZoomLevel(wheel > 0f);   // ileri = yaklas (dar), geri = genis
+                StepTier(wheel > 0f ? -1 : 1);   // ileri = bir kademe yaklas, geri = uzaklas
 
             if (Input.GetMouseButtonDown(0))
             {
@@ -465,16 +459,16 @@ namespace Frontline.Runtime
 
             if (pinchSwitched) return;
 
-            // Iki kademe: parmaklar yeterince acilinca DAR, kapaninca GENIS.
-            // Bir harekette en fazla bir gecis - yoksa esikte titrer.
+            // Uc kademe: parmaklar acilinca bir kademe YAKIN, kapaninca bir
+            // kademe UZAK. Bir harekette en fazla bir adim - yoksa esikte titrer.
             float ratio = distanceNow / pinchStartDistance;
             if (ratio >= pinchSwitchRatio)
             {
-                SetZoomLevel(true); pinchSwitched = true; pinchMode = PinchMode.Zoom;
+                StepTier(-1); pinchSwitched = true; pinchMode = PinchMode.Zoom;
             }
             else if (ratio <= 1f / pinchSwitchRatio)
             {
-                SetZoomLevel(false); pinchSwitched = true; pinchMode = PinchMode.Zoom;
+                StepTier(1); pinchSwitched = true; pinchMode = PinchMode.Zoom;
             }
             else if (perspective &&
                      Mathf.Abs(Mathf.DeltaAngle(pinchStartAngle, angle)) > rotateGestureDegrees)
@@ -522,16 +516,22 @@ namespace Frontline.Runtime
         {
             float near, far;
             CameraRigMath.GroundExtents(pitch, fieldOfView, distance, out near, out far);
-            if (far > farClip) far = farClip;
+            if (far > distance * 2.6f) far = distance * 2.6f;
 
             // Odak satirindaki yari genislik (kademe tanimi).
             float halfWidth = distance * Mathf.Tan(fieldOfView * 0.5f * Mathf.Deg2Rad) * Aspect();
 
-            Rect map = new Rect(world.Space.Origin,
-                                new Vector2(world.Space.WorldWidth, world.Space.WorldHeight));
+            // Alt kenarda HUD payi: us alt cubugun altinda kalmasin diye
+            // harita altindan 1,5 hucre fazla gorunebilir.
+            float cell = world.Space.CellSize;
+            float hud = CameraTiers.HudMarginCells * cell;
+            Vector2 o = world.Space.Origin;
+            Rect map = new Rect(o.x, o.y - hud, world.Space.WorldWidth, world.Space.WorldHeight + hud);
 
+            // Taktik kademe haritanin tam genisligini gosterir (20 > 18 hucre):
+            // yatay eksen zaten ortalanir, yani yatay sikistirma kapali sayilir.
             focus = CameraRigMath.ClampFocusRotated(desired, map, yaw, near, far, halfWidth,
-                                                    overshootCells * world.Space.CellSize);
+                                                    overshootCells * cell);
 
             transform.SetPositionAndRotation(CameraRigMath.Position(focus, pitch, yaw, distance),
                                              CameraRigMath.Rotation(pitch, yaw));
@@ -546,11 +546,50 @@ namespace Frontline.Runtime
         /// </summary>
         private void UpdateAtmosphere()
         {
-            if (!fogFollowsCamera || !RenderSettings.fog) return;
-            float depth = world.Space.WorldHeight + 6f;
-            RenderSettings.fogStartDistance = distance + depth * 0.9f;
-            RenderSettings.fogEndDistance = distance + depth * 2.2f;
-            targetCamera.farClipPlane = Mathf.Max(farClip, RenderSettings.fogEndDistance + 4f);
+            if (!fogFollowsCamera) return;
+
+            targetCamera.nearClipPlane = CameraTiers.Near(distance);
+            targetCamera.farClipPlane = CameraTiers.Far(distance);
+
+            if (RenderSettings.fog)
+            {
+                RenderSettings.fogStartDistance = CameraTiers.FogStart(distance);
+                RenderSettings.fogEndDistance = CameraTiers.FogEnd(distance);
+            }
+
+            SetShadowDistance(CameraTiers.ShadowDistance(distance));
+        }
+
+        /// <summary>
+        /// URP golge mesafesi pipeline asset'inde durur; Runtime derlemesi URP'ye
+        /// bagli olmasin diye ozellik yansimayla bir kez bulunur.
+        /// </summary>
+        private static void SetShadowDistance(float meters)
+        {
+            var asset = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
+            if (asset == null) return;
+
+            if (!shadowDistanceLooked)
+            {
+                shadowDistanceLooked = true;
+                shadowDistanceProp = asset.GetType().GetProperty("shadowDistance");
+            }
+
+            if (shadowDistanceProp != null && shadowDistanceProp.CanWrite)
+            {
+                if (float.IsNaN(originalShadowDistance))
+                    originalShadowDistance = (float)shadowDistanceProp.GetValue(asset, null);
+                shadowDistanceProp.SetValue(asset, meters, null);
+            }
+        }
+
+        /// <summary>Editorde asset'in kalici olarak degismesini onler.</summary>
+        private static void RestoreShadowDistance()
+        {
+            var asset = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
+            if (asset == null || shadowDistanceProp == null || float.IsNaN(originalShadowDistance)) return;
+            shadowDistanceProp.SetValue(asset, originalShadowDistance, null);
+            originalShadowDistance = float.NaN;
         }
 
         private float ClampSize(float size)

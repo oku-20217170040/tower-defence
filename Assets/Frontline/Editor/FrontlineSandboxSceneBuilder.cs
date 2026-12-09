@@ -69,18 +69,16 @@ namespace Frontline.EditorTools
             // YALNIZCA IKI KADEME - genis (haritanin tam genisligi) ve onun
             // biraz darligi. "Cok yakin gozukmesin, yoksa sikar." Eski 7
             // hucrelik acilis bu yuzden 9,5'e acildi.
-            mapCamera.wideWidthCells = 0f;      // 0 = haritanin tam genisligi
-            mapCamera.narrowWidthCells = 9.5f;
             mapCamera.minVisibleCells = 5f;
 
-            // 9 Aralik 2026 (3D dunya, Asama 1): perspektif kamera. Dar
-            // kademe 55, genis 62 derece egim, FOV 35, yaw +-30. Ortografige
-            // donmek icin perspective = false yeter (bir surum boyunca).
+            // 11 Aralik 2026: UC kademe (CameraTiers): Yakin 9,5 hucre / 52,
+            // Oyun 13 / 58 (acilis), Taktik 20 / 66 derece; FOV 30, yaw +-20.
+            // Ortografige donmek icin perspective = false yeter.
             mapCamera.perspective = true;
             camera.orthographic = false;
             camera.fieldOfView = mapCamera.fieldOfView;
-            camera.nearClipPlane = mapCamera.nearClip;
-            camera.farClipPlane = mapCamera.farClip;
+            camera.nearClipPlane = 1f;
+            camera.farClipPlane = 120f;
 
             // ── Isik, sis, gokyuzu (3D dunya, Asama 3) ─────────────
             // Tek ana isik KUZEYBATIDAN (spec 4): isik kaynagi sol-ust-ustte,
