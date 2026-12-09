@@ -2,48 +2,67 @@
 
 PALETTE: sRGB hex. fl_lib bu sozlugu aynen kullanir; diger scriptler
 fl.PALETTE.update(...) ile genisletebilir (ayni nesne).
-TEX_ORDER: 32 hucreli palette.png'nin SIRASI. Indeks = doku hucresi.
+TEX_ORDER: 64 hucreli palette.png'nin SIRASI. Indeks = doku hucresi.
 Sirayi DEGISTIRME (Unity tarafindaki asset'ler UV'ye bagli); yeni renk
 gerekiyorsa sondaki RESERVED yerine yaz.
 """
 
 PALETTE = {
     # --- eski (2D sprite) renkler
-    "steel_dark":  "#3b4148",
-    "steel_mid":   "#6f7a84",
-    "steel_light": "#aab4bd",
-    "gunmetal":    "#4c535c",
-    "olive":       "#6f8f3a",
-    "olive_dark":  "#4f6a2a",
-    "olive_light": "#93b455",
-    "brass":       "#c9973a",
-    "hazard":      "#f2c230",
-    "rubber":      "#23262a",
-    "outline":     "#1b1d21",
+    "steel_dark":  "#3e4246",
+    "steel_mid":   "#6d7177",
+    "steel_light": "#b3b3ad",
+    "gunmetal":    "#4f5154",
+    "olive":       "#8a8458",
+    "olive_dark":  "#625e3d",
+    "olive_light": "#b0a878",
+    "brass":       "#c49a4a",
+    "hazard":      "#e3b23c",
+    "rubber":      "#2a2725",
+    "outline":     "#2b221c",
     # --- doga (spec 4)
-    "grass":       "#6fae3e",
-    "grass_dark":  "#4d8a31",
-    "grass_light": "#98cc52",
-    "dirt":        "#8f6f48",
-    "dirt_dark":   "#5f472e",
-    "stone":       "#8b929a",
-    "stone_light": "#b7bdc3",
-    "stone_dark":  "#666d76",
-    "water":       "#3f8fb8",
-    "water_deep":  "#2a6590",
-    "bark":        "#6b4a2e",
-    "leaf":        "#57a046",
-    "leaf_dark":   "#3c7a3c",
-    "leaf_light":  "#8acb5c",
-    "flower_a":    "#e8564a",
-    "flower_b":    "#f2d03b",
-    "snow":        "#f1f5f9",
-    "pit":         "#33291f",
+    "grass":       "#7e9f4e",
+    "grass_dark":  "#5c7f3c",
+    "grass_light": "#a3bb68",
+    "dirt":        "#b0946a",
+    "dirt_dark":   "#86694a",
+    "stone":       "#9a958c",
+    "stone_light": "#c9c2b4",
+    "stone_dark":  "#6e6a63",
+    "water":       "#4f93a8",
+    "water_deep":  "#2f6377",
+    "bark":        "#6a4b33",
+    "leaf":        "#5f8f46",
+    "leaf_dark":   "#41683a",
+    "leaf_light":  "#93b562",
+    "flower_a":    "#d9594c",
+    "flower_b":    "#e5c24c",
+    "snow":        "#eef0ea",
+    "pit":         "#3b2f25",
     # --- dusman (units.py ile ayni degerler)
-    "foe":         "#5a5fa8",
-    "foe_dark":    "#3a3d75",
+    "foe":         "#4b4f93",
+    "foe_dark":    "#2f3163",
     "foe_eye":     "#ff8a3d",
+    # --- gorsel yon v2 (spec 2026-12-10 2.2): yeni anahtarlar, indeks 32-47
+    "foe_light":   "#7d82c9",
+    "foe_glow":    "#ffc58a",
+    "roof":        "#a8503d",
+    "roof_dark":   "#7a3a2f",
+    "timber":      "#8c6a45",
+    "timber_dark": "#5e4630",
+    "canvas":      "#cbbf98",
+    "sandbag":     "#a6966c",
+    "plaster":     "#d8cdb4",
+    "cobble":      "#8a8174",
+    "fire_core":   "#fff1c2",
+    "fire_mid":    "#ffb03a",
+    "fire_out":    "#e0582a",
+    "smoke":       "#8f8a84",
+    "cold_mid":    "#86cfe8",
+    "banner":      "#c44536",
 }
+for _i in range(48, 64):
+    PALETTE["RESERVED_%d" % _i] = "#ff00ff"      # gelecek; gorunurse hata
 
 TEX_ORDER = [
     "grass", "grass_dark", "grass_light", "dirt", "dirt_dark", "stone",
@@ -53,8 +72,11 @@ TEX_ORDER = [
     "steel_dark", "steel_mid", "steel_light", "gunmetal",
     "olive", "olive_dark", "olive_light", "brass", "hazard", "rubber",  # 19-28
     "foe", "foe_dark", "foe_eye",                         # 29-31
-]
-assert len(TEX_ORDER) == 32 and len(set(TEX_ORDER)) == 32
+    "foe_light", "foe_glow", "roof", "roof_dark", "timber", "timber_dark",
+    "canvas", "sandbag", "plaster", "cobble", "fire_core", "fire_mid",
+    "fire_out", "smoke", "cold_mid", "banner",            # 32-47
+] + ["RESERVED_%d" % _i for _i in range(48, 64)]          # 48-63
+assert len(TEX_ORDER) == 64 and len(set(TEX_ORDER)) == 64
 assert all(k in PALETTE for k in TEX_ORDER)
 
 # Kar temasi: yalnizca degisen anahtarlar (palette_snow.png).
@@ -66,6 +88,7 @@ SNOW = {
     "bark": "#5a4430",
     "leaf": "#3f7a52", "leaf_dark": "#2c5a40", "leaf_light": "#e4eef2",
     "flower_a": "#c9d6e0", "flower_b": "#dfe9f0",
+    "canvas": "#d0c6a1", "sandbag": "#afa17b",
 }
 
 

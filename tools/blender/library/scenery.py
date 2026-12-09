@@ -15,18 +15,7 @@ import bpy
 
 import fl_lib as fl
 
-fl.PALETTE.update({
-    "leaf_dark":  "#3c7a3c",
-    "leaf":       "#57a046",
-    "leaf_light": "#8acb5c",
-    "stone_dark": "#666d76",
-    "stone":      "#8b929a",
-    "stone_light": "#b7bdc3",
-    "dirt":       "#8f6f48",
-    "dirt_dark":  "#5f472e",
-    "pit":        "#33291f",
-    "snow":       "#f1f5f9",
-})
+# (palet anahtarlari palette_data.py'de; 2D yedek, v2 degerlerini kullanir)
 
 
 def _tree(name, size, seed):

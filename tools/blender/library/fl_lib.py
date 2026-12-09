@@ -36,7 +36,8 @@ OUT_TOWERS = os.path.join(REPO, "Assets", "Frontline", "Art", "TowerSet")
 # Cevre, efekt ve mermi gorselleri: sahne kurucunun zaten okudugu klasor.
 OUT_SPRITES = os.path.join(REPO, "Assets", "Sprites", "Frontline")
 # 3D (FBX) ciktisi Assets/ DISINDA; Unity tarafi buradan alir.
-OUT3D = os.path.join(REPO, "tools", "blender", "out3d")
+# v2 (gorsel yon, 64 hucreli palet) ciktisi out3d_v2/; eski out3d/ dokunulmaz.
+OUT3D = os.environ.get("FL_OUT3D") or os.path.join(REPO, "tools", "blender", "out3d_v2")
 
 ROOT = "FL_ASSETS"          # butun asset koleksiyonlarinin ebeveyni
 CANVAS = 1.4                # kameranin gordugu genislik (birim)
@@ -420,23 +421,22 @@ def assert_budget(objs, max_tris, max_height=None, label=""):
     return n
 
 
-# 3D'de palet dokusu 32 hucre ve dolu: 2D'ye ozel kule/us renkleri (rust, ice,
-# crimson, armor, pave...) dokuda yok. Export'ta en yakin doku anahtarina
-# eslenir (yalnizca _key_of; 2D render'lar toon(key) ile kendi rengini korur).
+# 3D'de palet dokusu 64 hucre (spec 2026-12-10). 2D'ye ozel kule/us renkleri
+# (rust, ice, crimson, armor, pave...) dokuda yok: export'ta en yakin doku
+# anahtarina eslenir (yalnizca _key_of; 2D render'lar toon(key) ile kendi rengini korur).
 ALIAS3D = {
     "rust": "dirt", "rust_dark": "dirt_dark", "rust_light": "brass",
     "ice": "water", "ice_dark": "water_deep", "ice_light": "stone_light",
     "lens": "snow",
-    "crimson": "flower_a", "crimson_dark": "bark", "crimson_light": "flower_a",
-    "glow_red": "flower_a",
-    "white": "stone_light", "white_dark": "stone", "signal": "hazard",
-    "core": "hazard", "core_dark": "brass", "gate": "rubber",
+    "crimson": "roof", "crimson_dark": "roof_dark", "crimson_light": "banner",
+    "glow_red": "fire_mid",
+    "white": "plaster", "white_dark": "stone", "signal": "brass",
+    "core": "brass", "core_dark": "brass", "gate": "rubber",
     "armor": "olive", "armor_dark": "olive_dark", "armor_light": "olive_light",
-    "pave": "stone", "pave_dark": "stone_dark", "pave_light": "stone_light",
-    # dusman birlikleri (units.py): foe/foe_dark/foe_eye dokuda var, kalanlar eslenir
-    "foe_light": "steel_light", "foe_glow": "hazard", "pod": "brass",
-    "pod_dark": "dirt", "tread": "rubber", "plate": "gunmetal",
-    "plate_light": "steel_mid", "rotor": "steel_light",
+    "pave": "cobble", "pave_dark": "stone_dark", "pave_light": "stone_light",
+    # dusman birlikleri (units.py): foe_light/foe_glow artik kendi hucrelerinde
+    "pod": "foe_light", "pod_dark": "foe_dark", "tread": "rubber",
+    "plate": "gunmetal", "plate_light": "steel_mid", "rotor": "steel_light",
 }
 
 
@@ -568,7 +568,7 @@ def shared_material():
     to_rgb = N("ShaderNodeShaderToRGB")
     ramp = N("ShaderNodeValToRGB")
     ramp.color_ramp.interpolation = "CONSTANT"
-    bands = [(0.0, 0.50), (0.30, 0.74), (0.62, 1.0), (0.93, 1.22)]
+    bands = [(0.0, 0.62), (0.18, 0.84), (0.55, 1.0)]      # spec 3: 3 bant
     els = ramp.color_ramp.elements
     while len(els) < len(bands):
         els.new(0.5)
@@ -597,7 +597,7 @@ def shared_material():
 
 def bake_palette_uv(ob):
     """Her yuzun UV0'ini, malzeme anahtarinin palet hucresi merkezine yazar
-    (u = (i+0.5)/32, v = 0.5) ve butun slotlari TEK paylasilan malzemede
+    (u = (i+0.5)/64, v = 0.5) ve butun slotlari TEK paylasilan malzemede
     birlestirir. Atlas/UV acma yok."""
     me = ob.data
     keys = [_key_of(m) for m in me.materials]

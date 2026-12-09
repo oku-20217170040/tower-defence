@@ -241,23 +241,46 @@ def _peak(c, name, cx, cy, r, h, keys, seed, n=9):
           top_off=(r * 0.05, -r * 0.04))
 
 
+def _mini_pine(c, tag, x, y, s, seed):
+    """Etek cami: 3 kat sivri koni (~20 ucgen)."""
+    s *= 1.7
+    for i, (r, z, h, k) in enumerate(((0.17, 0.0, 0.34, "leaf_dark"), (0.13, 0.17, 0.30, "leaf"),
+                                      (0.085, 0.34, 0.26, "leaf_light"))):
+        frustum(c, "%s_t%d" % (tag, i), r * s, 0.0, h * s, k, loc=(x, y, z * s), n=6, jit=0.08,
+                seed=seed + i, spin=0.5 * i)
+
+
+def _pine_grove(c, tag, pts, seed):
+    for i, (x, y, s) in enumerate(pts):
+        _mini_pine(c, "%s%d" % (tag, i), x, y, s, seed + 7 * i)
+
+
+# Dag: 3 derinlik katmani (arka uzun-koyu, orta, on alcak-yesil) + etekte cam
+# kumesi; kontursuz, tepede kar. Silueti katmanlar kirar (hava perspektifi).
 def mountain_a(c):
-    k = ["grass_dark", "stone", "stone", "snow"]
-    _peak(c, "p0", 0.0, 0.05, 1.05, 2.5, k, 101)
-    _peak(c, "p1", 0.95, -0.35, 0.66, 1.5, ["grass_dark", "stone", "stone", "stone_light"], 102)
-    _peak(c, "p2", -0.85, -0.45, 0.58, 1.15, ["grass_dark", "stone_dark", "stone", "stone"], 103, n=8)
+    _peak(c, "b0", 0.05, 0.55, 1.10, 2.6, ["stone_dark", "stone_dark", "stone", "snow"], 101)
+    _peak(c, "b1", -0.95, 0.45, 0.70, 1.7, ["stone_dark", "stone_dark", "stone", "snow"], 104, n=8)
+    _peak(c, "m0", 0.95, 0.05, 0.72, 1.55, ["grass_dark", "stone_dark", "stone", "stone_light"], 102)
+    _peak(c, "m1", -0.45, 0.0, 0.62, 1.15, ["grass_dark", "stone_dark", "stone", "stone"], 103, n=8)
+    _peak(c, "f0", 0.1, -0.62, 0.62, 0.55, ["grass_dark", "grass_dark", "grass_dark", "stone_dark"], 105, n=8)
+    _pine_grove(c, "pg", [(-0.75, -0.55, 0.9), (-0.52, -0.70, 0.7), (0.78, -0.62, 0.8)], 700)
 
 
 def mountain_b(c):
-    _peak(c, "p0", -0.45, 0.0, 0.85, 1.8, ["grass_dark", "stone_dark", "stone", "stone_light"], 111)
-    _peak(c, "p1", 0.55, 0.15, 0.75, 1.55, ["grass_dark", "stone", "stone_light", "snow"], 112)
-    _peak(c, "p2", 0.05, -0.55, 0.5, 0.8, ["grass_dark", "grass_dark", "stone_dark", "stone"], 113, n=8)
+    _peak(c, "b0", -0.50, 0.50, 0.90, 1.95, ["stone_dark", "stone_dark", "stone", "snow"], 111)
+    _peak(c, "b1", 0.60, 0.55, 0.78, 1.65, ["stone_dark", "stone_dark", "stone_light", "snow"], 112)
+    _peak(c, "m0", 0.05, -0.05, 0.60, 1.05, ["grass_dark", "stone_dark", "stone", "stone_light"], 113, n=8)
+    _peak(c, "f0", -0.55, -0.60, 0.55, 0.5, ["grass_dark", "grass_dark", "grass_dark", "stone_dark"], 114, n=8)
+    _peak(c, "f1", 0.65, -0.55, 0.5, 0.42, ["grass_dark", "grass_dark", "grass_dark", "stone_dark"], 115, n=8)
+    _pine_grove(c, "pg", [(0.05, -0.70, 0.85), (0.30, -0.78, 0.65), (-0.95, -0.35, 0.7)], 710)
 
 
 def mountain_c(c):
-    _peak(c, "p0", 0.0, 0.0, 0.85, 1.2, ["grass_dark", "grass_dark", "stone", "stone"], 121)
-    _peak(c, "p1", 0.62, -0.30, 0.5, 0.75, ["grass_dark", "grass_dark", "stone_dark", "stone_light"], 122, n=8)
-    blob(c, "rock", 0.16, (-0.45, -0.55, 0.06), "stone_dark", (1, 1, 0.7), subdiv=1, jit=0.15, seed=123)
+    _peak(c, "b0", -0.20, 0.35, 0.85, 1.3, ["stone_dark", "stone_dark", "stone", "stone_light"], 121)
+    _peak(c, "m0", 0.62, -0.05, 0.55, 0.85, ["grass_dark", "grass_dark", "stone_dark", "stone"], 122, n=8)
+    _peak(c, "f0", -0.35, -0.60, 0.5, 0.38, ["grass_dark", "grass_dark", "grass_dark", "grass_dark"], 124, n=8)
+    _pine_grove(c, "pg", [(-0.85, -0.30, 0.8), (0.1, -0.75, 0.7), (0.95, -0.55, 0.6)], 720)
+    blob(c, "rock", 0.16, (-0.70, -0.70, 0.06), "stone_dark", (1, 1, 0.7), subdiv=1, jit=0.15, seed=123)
 
 
 # -------------------------------------------------------------- ucurum
@@ -330,11 +353,11 @@ ASSETS = [
     ("flower_c", "flowers", flower_c, 60, None, 0.0, 70),
     ("grass_a", "grass", grass_a, 30, None, 0.0, 70),
     ("grass_b", "grass", grass_b, 30, None, 0.0, 70),
-    ("mountain_a", "mountains", mountain_a, 1500, None, 0.03, 40),
-    ("mountain_b", "mountains", mountain_b, 1500, None, 0.03, 40),
-    ("mountain_c", "mountains", mountain_c, 1500, None, 0.03, 40),
-    ("cliff_a", "cliffs", cliff_a, 1500, None, 0.03, 45),
-    ("cliff_b", "cliffs", cliff_b, 1500, None, 0.03, 45),
+    ("mountain_a", "mountains", mountain_a, 1500, None, 0.0, 40),
+    ("mountain_b", "mountains", mountain_b, 1500, None, 0.0, 40),
+    ("mountain_c", "mountains", mountain_c, 1500, None, 0.0, 40),
+    ("cliff_a", "cliffs", cliff_a, 1500, None, 0.0, 45),
+    ("cliff_b", "cliffs", cliff_b, 1500, None, 0.0, 45),
     ("crater_a", "craters", crater_a, 150, 0.2, 0.0, 60),
     ("crater_b", "craters", crater_b, 150, 0.2, 0.0, 60),
 ]

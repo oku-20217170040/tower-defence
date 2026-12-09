@@ -14,11 +14,7 @@ import os
 import fl_lib as fl
 
 fl.PALETTE.update({
-    "fire_out":  "#e8541e",
-    "fire_mid":  "#ffb22e",
-    "fire_core": "#fff3c4",
     "cold_out":  "#2f8fd0",
-    "cold_mid":  "#7fd6ff",
     "cold_core": "#f0fbff",
     "dust":      "#8c7a66",
     "dust_light": "#b8a892",
@@ -197,19 +193,19 @@ def _fx_cannon_shell(c):
     _spindle(c, "body", [(-0.05, 0.085), (0.12, 0.085)], ["brass"], 10)
     _spindle(c, "nose", [(-0.24, 0.0), (-0.05, 0.085)], ["gunmetal"], 10)
     _spindle(c, "band", [(0.06, 0.092), (0.10, 0.092)], ["gunmetal"], 10)
-    _spindle(c, "tail", [(0.12, 0.07), (0.30, 0.0)], ["foe_eye"], 8)
+    _spindle(c, "tail", [(0.12, 0.07), (0.30, 0.0)], ["fire_mid"], 8)
 
 
 def _fx_mg_tracer(c):
-    _spindle(c, "head", [(-0.40, 0.0), (-0.30, 0.030)], ["snow"], 6)
-    _spindle(c, "mid", [(-0.30, 0.030), (0.0, 0.026)], ["hazard"], 6)
-    _spindle(c, "tail", [(0.0, 0.026), (0.40, 0.0)], ["foe_eye"], 6)
+    _spindle(c, "head", [(-0.40, 0.0), (-0.30, 0.030)], ["fire_core"], 6)
+    _spindle(c, "mid", [(-0.30, 0.030), (0.0, 0.026)], ["fire_mid"], 6)
+    _spindle(c, "tail", [(0.0, 0.026), (0.40, 0.0)], ["fire_out"], 6)
 
 
 def _fx_sniper_tracer(c):
-    _spindle(c, "head", [(-0.55, 0.0), (-0.45, 0.018)], ["snow"], 6)
-    _spindle(c, "mid", [(-0.45, 0.018), (-0.05, 0.015)], ["water"], 6)
-    _spindle(c, "tail", [(-0.05, 0.015), (0.55, 0.0)], ["stone_light"], 6)
+    _spindle(c, "head", [(-0.55, 0.0), (-0.45, 0.018)], ["fire_core"], 6)
+    _spindle(c, "mid", [(-0.45, 0.018), (-0.05, 0.015)], ["fire_core"], 6)
+    _spindle(c, "tail", [(-0.05, 0.015), (0.55, 0.0)], ["fire_mid"], 6)
 
 
 def _star_pts(points, r_out, r_in, fwd, back, rot=-math.pi / 2):
@@ -226,7 +222,7 @@ def _star_pts(points, r_out, r_in, fwd, back, rot=-math.pi / 2):
 def _fx_muzzle_flash(c):
     # yildiz karti: yatay (XY) + dikey (YZ) iki kart, 3 katman; uzun kol -Y
     for pl in ("xy", "yz"):
-        for i, (k, s) in enumerate((("foe_eye", 1.0), ("hazard", 0.68), ("snow", 0.36))):
+        for i, (k, s) in enumerate((("fire_out", 1.0), ("fire_mid", 0.68), ("fire_core", 0.36))):
             _card(c, "f_%s_%d" % (pl, i), _star_pts(5, 0.27 * s, 0.11 * s, 1.7, 0.45),
                   k, plane=pl, off=0.004 * i)
 
@@ -243,14 +239,14 @@ def _fx_impact_burst(c):
             r = r_out if spike else r_in
             v.co = v.co.normalized() * r * (1.0 + r2.uniform(-0.1, 0.1))
         return _mk(c, name, bm, [key], rot=rot)
-    spiky("out", "flower_a", 0.44, 0.27, 2, 1, (0.3, 0.2, 0.0))
-    spiky("mid", "foe_eye", 0.40, 0.22, 1, 2, (0.6, 0.1, 0.4))
-    spiky("core", "hazard", 0.27, 0.19, 1, 3, (0.1, 0.5, 0.2))
+    spiky("out", "fire_out", 0.44, 0.27, 2, 1, (0.3, 0.2, 0.0))
+    spiky("mid", "fire_mid", 0.40, 0.22, 1, 2, (0.6, 0.1, 0.4))
+    spiky("core", "fire_core", 0.27, 0.19, 1, 3, (0.1, 0.5, 0.2))
 
 
 def _fx_dust_cloud(c):
-    spec = [(0.0, 0.0, 0.17, 0.20, "snow"), (0.22, 0.10, 0.13, 0.15, "stone_light"),
-            (-0.20, 0.12, 0.14, 0.15, "snow"), (0.03, -0.22, 0.12, 0.14, "stone_light")]
+    spec = [(0.0, 0.0, 0.17, 0.20, "smoke"), (0.22, 0.10, 0.13, 0.15, "plaster"),
+            (-0.20, 0.12, 0.14, 0.15, "smoke"), (0.03, -0.22, 0.12, 0.14, "plaster")]
     for i, (x, y, r, z, k) in enumerate(spec):
         r2 = random.Random(20 + i)
         bm = bmesh.new()
@@ -262,7 +258,7 @@ def _fx_dust_cloud(c):
     for i, (x, y, r, z) in enumerate([(-0.10, -0.12, 0.07, 0.07), (0.17, -0.10, 0.06, 0.06)]):
         bm = bmesh.new()
         bmesh.ops.create_icosphere(bm, subdivisions=1, radius=r)
-        _mk(c, "small%d" % i, bm, ["stone_light"], (x, y, z), smooth=True)
+        _mk(c, "small%d" % i, bm, ["plaster"], (x, y, z), smooth=True)
 
 
 def _fx_crater_flame(c):
@@ -271,15 +267,29 @@ def _fx_crater_flame(c):
            (-0.13, 0.10, 0.52, (0.03, -0.04))]
     for i, (x, y, h, off) in enumerate(big):
         nature.lathe(c, "t%d" % i, [(0.15, 0.0), (0.13, h * 0.32), (0.07, h * 0.66), (0.0, h)],
-                     ["flower_a", "foe_eye", "hazard"], n=6, spin=0.3 * i, loc=(x, y, 0.0),
+                     ["fire_out", "fire_mid", "fire_core"], n=6, spin=0.3 * i, loc=(x, y, 0.0),
                      top_off=off)
     for i, (x, y, h) in enumerate([(-0.12, -0.12, 0.30), (0.12, -0.14, 0.26), (0.26, -0.02, 0.22)]):
         nature.lathe(c, "s%d" % i, [(0.07, 0.0), (0.06, h * 0.45), (0.0, h)],
-                     ["foe_eye", "flower_b"], n=4, spin=0.5 * i, loc=(x, y, 0.0))
+                     ["fire_mid", "fire_core"], n=4, spin=0.5 * i, loc=(x, y, 0.0))
+
+
+def _fx_death_spark(c):
+    """Birlik olumu: mor kivilcim yildizi + turuncu cekirdek (oyuncu ateşiyle karismaz)."""
+    def spiky(name, key, r_out, r_in, seed, rot):
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+        r2 = random.Random(seed)
+        for idx, v in enumerate(list(bm.verts)):
+            r = r_out if idx % 2 == 0 else r_in
+            v.co = v.co.normalized() * r * (1.0 + r2.uniform(-0.1, 0.1))
+        return _mk(c, name, bm, [key], rot=rot)
+    spiky("out", "foe_light", 0.34, 0.16, 5, (0.4, 0.1, 0.2))
+    spiky("core", "foe_glow", 0.20, 0.12, 6, (0.1, 0.5, 0.3))
 
 
 def _fx_range_ring(c):
-    _ring(c, "ring", 1.0, 0.94, 32, "hazard")
+    _ring(c, "ring", 1.0, 0.94, 32, "brass")
 
 
 def _fx_slow_dome(c):
@@ -287,7 +297,7 @@ def _fx_slow_dome(c):
     rings = [(1.0, 0.0), (math.cos(math.radians(24)), math.sin(math.radians(24))),
              (math.cos(math.radians(48)), math.sin(math.radians(48))),
              (math.cos(math.radians(72)), math.sin(math.radians(72))), (0.0, 1.0)]
-    keys = ["water_deep", "water", "water", "stone_light"]
+    keys = ["cold_mid", "cold_mid", "cold_mid", "snow"]
     bm = bmesh.new()
     rows = []
     for r, z in rings:
@@ -307,7 +317,7 @@ def _fx_slow_dome(c):
 
 
 def _fx_radar_wave(c):
-    _ring(c, "wave", 1.0, 0.80, 32, "water")
+    _ring(c, "wave", 1.0, 0.80, 32, "steel_light")
 
 
 # (ad, uretici, tavan_uc, onizleme_z)
@@ -319,6 +329,7 @@ FX3D = [
     ("impact_burst", _fx_impact_burst, 150, 0.5),
     ("dust_cloud", _fx_dust_cloud, 150, 0.0),
     ("crater_flame", _fx_crater_flame, 150, 0.0),
+    ("death_spark", _fx_death_spark, 150, 0.4),
     ("range_ring", _fx_range_ring, 150, 0.02),
     ("slow_dome", _fx_slow_dome, 150, 0.0),
     ("radar_wave", _fx_radar_wave, 150, 0.02),

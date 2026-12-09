@@ -44,12 +44,7 @@ import os
 
 import fl_lib as fl
 
-fl.PALETTE.update({
-    "foe":        "#5a5fa8",
-    "foe_dark":   "#3a3d75",
-    "foe_light":  "#8c91d6",
-    "foe_eye":    "#ff8a3d",
-    "foe_glow":   "#ffd0a0",
+fl.PALETTE.update({          # foe/foe_dark/foe_light/foe_glow/foe_eye palette_data.py'de (v2)
     "pod":        "#e0a83a",
     "pod_dark":   "#a8761f",
     "tread":      "#23262a",
