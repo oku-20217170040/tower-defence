@@ -17,13 +17,15 @@ Branch `tasarim/koloni-reboot`. EditMode: **420/420 yeşil**. Ekran görüntüle
 - Kazanma: usta %83, ortalama %70 (18×42, 4 harita × 10 deneme).
 - Editör Profiler (cihaz DEĞİL): 33 birimle 524 draw call, 187k üçgen, 11,3 ms CPU — `2026-12-10-performans-olcumu.md`.
 
-## Açık noktalar
-- **Gerçek telefon yok:** FPS/ısınma ölçülmedi. 524 draw call editör ham değeri; yüksek. Spec yedek planı: yıkılabilir örtüyü `RenderMeshInstanced`'a geçir, birlik gölgesi blob.
-- Dağ/kaya kümeleri oyun alanını kalabalık gösteriyor (b1_oyun.png); yerleşim/ölçek gözden geçirilmeli.
-- Nişancı menzil halkası hâlâ geniş görünüyor (6,5+ hücre, harita 18 geniş).
+## Açık noktalar (12 Aralık güncellemesi)
+- **Gerçek telefon yok:** FPS/ısınma ölçülmedi. Editör draw call 257 → **109** (ayakta örtü `RenderMeshInstanced`, `SceneryView`); SetPass 12, üçgen ~112k (etek dağları ~18k ekledi; gerekirse `skirtRings` 1). Ayrıntı: `2026-12-10-performans-olcumu.md`. Cihazda doğrulanmadı.
+- Dağ/kaya kalabalığı **giderildi**: örtü ölçeği 0,9→0,65, iç dağ 0,75→0,5, harita dışına etek dağları (alt kenar bilerek boş). Görüntü: `docs/screens/c1_oyun_sonra.png`. Izgara/denge değişmedi.
+- Nişancı menzil halkası **giderildi**: sabit 0,05 hücre çizgi, disk alfası 0,20→0,06 (`RangeRingView`). `docs/screens/c3_nisanci_halka.png`.
+- Kapıdan giriş ve 3D ölüm efekti Play'de doğrulandı (`c4_kapi_ve_olum.png`: parmaklı kapı kalkıyor, birlik içeri kayıyor, kıvılcım görünür). Ölüm kıvılcımı çok küçüktü: 1,7 kat büyütüldü, 0,5 sn.
+- Örtü hasar küçülmesi (3D) önceden hiç çalışmıyordu (`Update` erken dönüyordu); düzeltildi.
 - Usta politikası (`Policy.Skilled()`) eski haritaya göre ayarlıydı; geniş haritada bazı ölçümlerde ortalama oyuncu ustayı geçiyor.
-- Kapıdan giriş ve 3D ölüm efekti Play'de gözle doğrulanmadı.
 - Ses dosyalarından önceki mp3'lerin lisans kaynağı belgesiz; yayından önce doğrula.
 - Kayıtlı eski seviyeler 13×30/10 can taşıyor olabilir.
 - Spec Aşama 10 (sprite yedek yollarını silme) cihaz onayı beklediği için YAPILMADI.
 - Kullanıcı kararı bekleyenler: parmaklı kapı, 3 kademe, kiremit oyuncu rengi (varsayılan seçildi).
+- Not (araç): MCP ile Play'e girince bağlantı kopabiliyor; `refresh_unity` sonrası tekrar dene. Editör odakta değilken `isPaused` takılabilir (`manage_editor pause` ile aç).
