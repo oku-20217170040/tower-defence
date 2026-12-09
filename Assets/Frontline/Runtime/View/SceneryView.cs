@@ -157,6 +157,93 @@ namespace Frontline.Runtime
             return go.transform;
         }
 
+        // --- Ayakta ortu: GPU instancing --------------------------------------
+        // Her kaya/agac ayri draw call'di (golge gecidi dahil iki katina cikar).
+        // Ayni mesh+malzeme tek RenderMeshInstanced cagrisiyla cizilir; GO ve
+        // Renderer'lar yerinde kalir (konum/olcek/hasar kuculmesi icin) ama
+        // kapali: cizimi biz yapariz. Instancing desteklenmezse Renderer acik kalir.
+        private sealed class InstGroup
+        {
+            public Mesh mesh;
+            public Material material;
+            public readonly List<Transform> items = new List<Transform>();
+            public Matrix4x4[] buffer = new Matrix4x4[64];
+        }
+
+        private readonly Dictionary<Mesh, InstGroup> groups = new Dictionary<Mesh, InstGroup>();
+        private readonly Dictionary<Transform, InstGroup> groupOf = new Dictionary<Transform, InstGroup>();
+        private readonly Dictionary<Transform, Transform> meshTransform = new Dictionary<Transform, Transform>();
+        private readonly Plane[] frustum = new Plane[6];
+
+        private void RegisterInstanced(Transform scenery)
+        {
+            if (!SystemInfo.supportsInstancing) return;
+            var rend = scenery.GetComponentInChildren<MeshRenderer>();
+            var mf = scenery.GetComponentInChildren<MeshFilter>();
+            if (rend == null || mf == null || mf.sharedMesh == null || rend.sharedMaterial == null) return;
+            if (!rend.sharedMaterial.enableInstancing) return;
+
+            InstGroup g;
+            if (!groups.TryGetValue(mf.sharedMesh, out g) || g.material != rend.sharedMaterial)
+            {
+                g = new InstGroup { mesh = mf.sharedMesh, material = rend.sharedMaterial };
+                groups[mf.sharedMesh] = g;
+            }
+            g.items.Add(rend.transform);
+            groupOf[scenery] = g;
+            meshTransform[scenery] = rend.transform;
+            rend.enabled = false;
+        }
+
+        private void UnregisterInstanced(Transform scenery)
+        {
+            InstGroup g;
+            Transform mt;
+            if (!groupOf.TryGetValue(scenery, out g)) return;
+            if (meshTransform.TryGetValue(scenery, out mt)) g.items.Remove(mt);
+            groupOf.Remove(scenery);
+            meshTransform.Remove(scenery);
+        }
+
+        private void DrawInstanced()
+        {
+            if (groups.Count == 0) return;
+            Camera cam = Camera.main;
+            if (cam == null) return;
+            GeometryUtility.CalculateFrustumPlanes(cam, frustum);
+
+            foreach (var kv in groups)
+            {
+                InstGroup g = kv.Value;
+                if (g.items.Count == 0) continue;
+                if (g.buffer.Length < g.items.Count) g.buffer = new Matrix4x4[g.items.Count + 32];
+
+                int n = 0;
+                float r = g.mesh.bounds.extents.magnitude;
+                for (int i = 0; i < g.items.Count; i++)
+                {
+                    Transform t = g.items[i];
+                    if (t == null) continue;
+                    Vector3 c = t.TransformPoint(g.mesh.bounds.center);
+                    float rad = r * t.lossyScale.x + 2.5f;
+                    bool visible = true;
+                    for (int p = 0; p < 6; p++)
+                        if (frustum[p].GetDistanceToPoint(c) < -rad) { visible = false; break; }
+                    if (!visible) continue;
+                    g.buffer[n++] = t.localToWorldMatrix;
+                }
+                if (n == 0) continue;
+
+                var rp = new RenderParams(g.material)
+                {
+                    shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On,
+                    receiveShadows = true,
+                    layer = gameObject.layer
+                };
+                Graphics.RenderMeshInstanced(rp, g.mesh, 0, g.buffer, n);
+            }
+        }
+
         private bool Has3D(GameObject[] a) { return a != null && a.Length > 0 && a[0] != null; }
 
         private void Awake()
@@ -181,7 +268,10 @@ namespace Frontline.Runtime
         /// <summary>Can azaldikca ortuyu karart ve kucult. Yalnizca kozmetik.</summary>
         private void Update()
         {
-            if (world == null || world.Scenery == null || standing.Count == 0) return;
+            if (world == null || world.Scenery == null) return;
+
+            DrawInstanced();
+            if (tracked.Count == 0) return;
 
             for (int i = 0; i < tracked.Count; i++)
             {
@@ -404,6 +494,7 @@ namespace Frontline.Runtime
             {
                 Transform t = Create3D(isRock ? "Rock" : "Tree", cell, Pick(list, cell), sceneryScale, false);
                 t.gameObject.AddComponent<SceneryScale3D>().baseScale = t.localScale.x;
+                RegisterInstanced(t);
                 standing3D[cell] = t;
                 tracked.Add(cell);
                 return;
@@ -445,7 +536,11 @@ namespace Frontline.Runtime
             Transform t3;
             if (standing3D.TryGetValue(cell, out t3))
             {
-                if (t3 != null) Destroy(t3.gameObject);
+                if (t3 != null)
+                {
+                    UnregisterInstanced(t3);
+                    Destroy(t3.gameObject);
+                }
                 standing3D.Remove(cell);
                 tracked.Remove(cell);
                 ArtLibrary art = ArtLibrary.Instance;
@@ -518,6 +613,7 @@ namespace Frontline.Runtime
         {
             standing.Clear();
             standing3D.Clear();
+            groups.Clear();
             tracked.Clear();
 
             if (root != null) Destroy(root.gameObject);
