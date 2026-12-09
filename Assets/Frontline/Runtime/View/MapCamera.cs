@@ -109,6 +109,8 @@ namespace Frontline.Runtime
         /// <summary>Perspektif modda yaw (derece).</summary>
         public float Yaw => yaw;
 
+        private static readonly int NoFogId = Shader.PropertyToID("_FL_NoFog");
+
         private float targetSize;
         private float sizeVelocity;
         private bool pinchSwitched;
@@ -326,6 +328,10 @@ namespace Frontline.Runtime
 
         private void Update()
         {
+            // Sis kapaliyken toon yuzeyler camgobegi cikiyordu (bkz.
+            // Art3D/Shaders/FrontlineFog.hlsl): shader'lara sis durumu bildirilir.
+            Shader.SetGlobalFloat(NoFogId, RenderSettings.fog ? 0f : 1f);
+
             if (world == null || world.Grid == null || targetCamera == null) return;
 
             RefitIfAspectChanged();

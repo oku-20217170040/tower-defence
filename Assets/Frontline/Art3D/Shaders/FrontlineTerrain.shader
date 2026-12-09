@@ -37,6 +37,7 @@ Shader "Frontline/Terrain"
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "FrontlineFog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             TEXTURE2D(_ReconTex);
@@ -72,7 +73,7 @@ Shader "Frontline/Terrain"
                 o.positionWS = p.positionWS;
                 o.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 o.color = input.color;
-                o.fogFactor = ComputeFogFactor(p.positionCS.z);
+                o.fogFactor = FL_FogFactor(p.positionCS.z);
                 return o;
             }
 
@@ -102,7 +103,7 @@ Shader "Frontline/Terrain"
                 float4 r = SAMPLE_TEXTURE2D_LOD(_ReconTex, sampler_ReconTex, ruv, 0);
                 color = lerp(color, r.rgb, r.a * inside);
 
-                color = MixFog(color, input.fogFactor);
+                color = FL_MixFog(color, input.fogFactor);
                 return float4(color, 1);
             }
             ENDHLSL

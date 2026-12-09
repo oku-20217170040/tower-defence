@@ -495,6 +495,8 @@ namespace Frontline.EditorTools
             art.baseGroundPrefab = LoadPrefab("base/home_ground");
             art.dustPrefab = LoadPrefab("fx/dust_cloud");
             art.deathPrefab = LoadPrefab("fx/death_spark");
+            art.fxMaterial = AssetDatabase.LoadAssetAtPath<Material>(
+                Frontline3DPrefabBuilder.FxMaterialPath);
             art.rangeRingPrefab = LoadPrefab("fx/range_ring");
             art.slowDomePrefab = LoadPrefab("fx/slow_dome");
             art.radarWavePrefab = LoadPrefab("fx/radar_wave");

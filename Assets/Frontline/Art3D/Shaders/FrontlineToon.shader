@@ -32,6 +32,7 @@ Shader "Frontline/Toon"
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "FrontlineFog.hlsl"
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
@@ -138,7 +139,7 @@ Shader "Frontline/Toon"
                 o.positionWS = p.positionWS;
                 o.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
-                o.fogFactor = ComputeFogFactor(p.positionCS.z);
+                o.fogFactor = FL_FogFactor(p.positionCS.z);
                 o.outline = input.color.a < 0.5 ? 1.0 : 0.0;
                 return o;
             }
@@ -167,7 +168,7 @@ Shader "Frontline/Toon"
                 // Kontur kabugu (vertex color alfa 0): isiksiz, koyu. Dallanmasiz.
                 float3 color = lerp(shaded, _OutlineColor.rgb, input.outline);
 
-                color = MixFog(color, input.fogFactor);
+                color = FL_MixFog(color, input.fogFactor);
                 return float4(color, 1);
             }
             ENDHLSL

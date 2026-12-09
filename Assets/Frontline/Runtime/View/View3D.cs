@@ -160,6 +160,51 @@ namespace Frontline.Runtime
         }
     }
 
+    /// <summary>
+    /// Yari saydam efekt: prefab'in butun yuzeylerini paylasilan Frontline/Fx
+    /// malzemesine cevirir, renk/saydamlik MaterialPropertyBlock ile degisir
+    /// (her renk icin yeni malzeme uretilmez). Malzeme yoksa (ArtLibrary.fxMaterial
+    /// bos) prefab kendi malzemesiyle kalir ve SetColor etkisizdir.
+    /// </summary>
+    public sealed class GhostFx : MonoBehaviour
+    {
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
+
+        private Renderer[] renderers;
+        private MaterialPropertyBlock block;
+        private bool active;
+
+        public static GhostFx Attach(GameObject go, Color color)
+        {
+            var ghost = go.GetComponent<GhostFx>();
+            if (ghost == null) ghost = go.AddComponent<GhostFx>();
+
+            ArtLibrary art = ArtLibrary.Instance;
+            Material mat = art != null ? art.fxMaterial : null;
+            ghost.renderers = go.GetComponentsInChildren<Renderer>(true);
+            ghost.block = new MaterialPropertyBlock();
+            ghost.active = mat != null;
+
+            foreach (Renderer r in ghost.renderers)
+            {
+                if (mat != null) r.sharedMaterial = mat;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
+
+            ghost.SetColor(color);
+            return ghost;
+        }
+
+        public void SetColor(Color color)
+        {
+            if (!active || renderers == null) return;
+            block.SetColor(ColorId, color);
+            foreach (Renderer r in renderers)
+                if (r != null) r.SetPropertyBlock(block);
+        }
+    }
+
     /// <summary>Isaretli nesneyi her karede kameraya dondurur (yildiz, lamba).</summary>
     public sealed class FaceCamera : MonoBehaviour
     {

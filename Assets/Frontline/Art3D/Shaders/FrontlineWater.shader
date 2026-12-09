@@ -27,6 +27,7 @@ Shader "Frontline/Water"
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "FrontlineFog.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float _Glint;
@@ -54,7 +55,7 @@ Shader "Frontline/Water"
                 o.positionCS = p.positionCS;
                 o.positionWS = p.positionWS;
                 o.color = input.color;
-                o.fogFactor = ComputeFogFactor(p.positionCS.z);
+                o.fogFactor = FL_FogFactor(p.positionCS.z);
                 return o;
             }
 
@@ -66,7 +67,7 @@ Shader "Frontline/Water"
                 // Iki kademeli parilti: toon hissi, yumusak gradyan yok.
                 float glint = step(1.6, w);
                 float3 color = input.color.rgb * (1.0 + glint * _Glint);
-                color = MixFog(color, input.fogFactor);
+                color = FL_MixFog(color, input.fogFactor);
                 return float4(color, 1);
             }
             ENDHLSL

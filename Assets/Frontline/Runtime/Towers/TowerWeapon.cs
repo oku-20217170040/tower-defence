@@ -361,7 +361,12 @@ namespace Frontline.Runtime
             float radius = blastRadius * world.Space.CellSize;
             DamageInRadius(world, center, radius, shellDamage);
 
-            FxBurst.Impact(impactSprite, center, radius * 2f, Color.white, 0.22f);
+            if (impactPrefab != null)
+                View3D.SpawnFx(impactPrefab, View3D.Up(center, 0.25f),
+                               Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)),
+                               radius * 1.5f, 0.35f, FxProp.Mode.PuffAndShrink);
+            else
+                FxBurst.Impact(impactSprite, center, radius * 2f, Color.white, 0.22f);
 
             if (burnDps > 0f && burnSeconds > 0f)
                 BurnZone.Spawn(world, center, radius * BurnRadiusShare, burnDps, burnSeconds, impactSprite);
@@ -478,9 +483,9 @@ namespace Frontline.Runtime
                 bool pierced = pierceBonus > 0f && health == toughest;
                 float damage = beamShotDamage * (pierced ? 1f + pierceBonus : 1f);
 
-                FxBurst.ImpactOn(impactSprite, health.transform,
-                                 fx.impactScale * cell * (pierced ? 1.7f : 1f),
-                                 pierced ? PierceColor : BeamFlash.color);
+                SpawnImpactOn(health.transform,
+                              fx.impactScale * cell * (pierced ? 1.7f : 1f),
+                              pierced ? PierceColor : BeamFlash.color);
 
                 health.TakeDamage(damage);
                 if (!health.IsAlive) killed++;
@@ -488,11 +493,10 @@ namespace Frontline.Runtime
 
             if (turret != null) turret.Recoil();
 
-            FxBurst.Muzzle(muzzleSprite, origin, direction,
-                           fx.muzzleScale * cell, BeamFlash.color, beamFlashSeconds);
+            SpawnMuzzle(origin, direction, BeamFlash.color, beamFlashSeconds);
 
             BeamFlash.Spawn(origin, direction, cell * beamVisualThickness,
-                            beamFlashSeconds, picked.Count, reach);
+                            beamFlashSeconds, picked.Count, reach, muzzleHeight);
 
             return killed;
         }
@@ -566,8 +570,43 @@ namespace Frontline.Runtime
             PlaySound();
             if (turret != null) turret.Recoil();
 
-            FxBurst.Muzzle(muzzleSprite, MuzzlePoint, AimDirection,
-                           fx.muzzleScale * world.Space.CellSize, tracerColor, tracerSeconds);
+            SpawnMuzzle(MuzzlePoint, AimDirection, tracerColor, tracerSeconds);
+        }
+
+        /// <summary>
+        /// Namlu cakmasi. 3D prefab varsa namlu YUKSEKLIGINDE, namlu yonune
+        /// donuk bir model; yoksa yere yatik sprite (eski yol). Namlu -Y
+        /// ekseninde modellendi: aci + 90 derece (FxBurst/Projectile ile ayni kural).
+        /// </summary>
+        private void SpawnMuzzle(Vector2 position, Vector2 direction, Color color, float seconds)
+        {
+            float size = fx.muzzleScale * world.Space.CellSize;
+
+            if (muzzlePrefab != null)
+            {
+                float angle = direction.sqrMagnitude < 0.000001f ? 0f
+                    : Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg + 90f;
+                View3D.SpawnFx(muzzlePrefab, View3D.Up(position, muzzleHeight),
+                               Quaternion.Euler(0f, 0f, angle), size * 2.2f,
+                               Mathf.Max(0.05f, seconds), FxProp.Mode.Flash);
+                return;
+            }
+
+            FxBurst.Muzzle(muzzleSprite, position, direction, size, color, seconds);
+        }
+
+        /// <summary>Hedef uzerinde carpma efekti: 3D prefab varsa o, yoksa kilitli sprite.</summary>
+        private void SpawnImpactOn(Transform target, float size, Color color)
+        {
+            if (impactPrefab != null && target != null)
+            {
+                View3D.SpawnFx(impactPrefab, View3D.Up(target.position, 0.3f),
+                               Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)),
+                               Mathf.Max(0.3f, size * 1.6f), 0.22f, FxProp.Mode.PuffAndShrink);
+                return;
+            }
+
+            FxBurst.ImpactOn(impactSprite, target, size, color);
         }
 
         /// <summary>

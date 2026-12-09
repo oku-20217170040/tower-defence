@@ -25,6 +25,7 @@ namespace Frontline.EditorTools
         public const string ToonSnowMaterialPath = MaterialFolder + "/FL_Toon_Snow.mat";
         public const string TerrainMaterialPath = MaterialFolder + "/FL_Terrain.mat";
         public const string WaterMaterialPath = MaterialFolder + "/FL_Water.mat";
+        public const string FxMaterialPath = MaterialFolder + "/FL_Fx.mat";
         public const string PalettePath = ArtRoot + "/Textures/palette.png";
         public const string PaletteSnowPath = ArtRoot + "/Textures/palette_snow.png";
 
@@ -156,6 +157,7 @@ namespace Frontline.EditorTools
             EnsureMaterial(ToonSnowMaterialPath, "Frontline/Toon", m => m.SetTexture("_BaseMap", paletteSnow));
             EnsureMaterial(TerrainMaterialPath, "Frontline/Terrain", null);
             EnsureMaterial(WaterMaterialPath, "Frontline/Water", null);
+            EnsureMaterial(FxMaterialPath, "Frontline/Fx", null);
             AssetDatabase.SaveAssets();
         }
 

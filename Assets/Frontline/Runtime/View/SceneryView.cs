@@ -52,8 +52,21 @@ namespace Frontline.Runtime
                  "dekor: hasar almaz, yikilmaz.")]
         public Sprite mountainSprite;
 
-        [Tooltip("Dag gorselinin hucreye orani.")]
-        public float mountainScale = 1.15f;
+        [Tooltip("Dag gorselinin hucreye orani. 1,15 -> 0,75 (11 Aralik): 3,8 hucre " +
+                 "genisligindeki daglar ust uste binip us ve kuleleri ortuyordu.")]
+        public float mountainScale = 0.75f;
+
+        [Header("Dekor (yikilmaz)")]
+        [Tooltip("Kurulum seridi hucresinde dekor tutami olasiligi.")]
+        [Range(0f, 1f)]
+        public float decorChance = 0.22f;
+
+        [Tooltip("Gecilemez hucre kenarinda ucurum olasiligi.")]
+        [Range(0f, 1f)]
+        public float cliffChance = 0.18f;
+
+        [Tooltip("Ucurum parcasinin hucreye orani (model 2,5 birim genis).")]
+        public float cliffScale = 0.5f;
 
         [Tooltip("Dag katmaninin cizim sirasi. Zeminin uzerinde, ortunun " +
                  "altinda kalmali (dag gecilemez alani ISARETLER, ortuyle " +
@@ -207,6 +220,83 @@ namespace Frontline.Runtime
                 Spawn(cells[i]);
 
             SpawnMountains();
+            SpawnDecor();
+        }
+
+        /// <summary>
+        /// Yikilmaz dekor (3D dunya spec'i, dekor): serit uzerine cimen tutami /
+        /// cicek / cali, gecilemez bolgenin kenarina ucurum. Hepsi kozmetik,
+        /// deterministik (hucre hash'i), tek parcada birlestirilir (statik
+        /// batching: birkac draw call). Tutamlar hucrenin KOSESINE konur ki
+        /// kule kurulunca ustune binmesinler; kule ortada durur.
+        /// </summary>
+        private void SpawnDecor()
+        {
+            ArtLibrary art = ArtLibrary.Instance;
+            if (art == null || world.Grid == null) return;
+            bool small = Has3D(art.grassPrefabs) || Has3D(art.flowerPrefabs) || Has3D(art.bushPrefabs);
+            bool cliffs = Has3D(art.cliffPrefabs);
+            if (!small && !cliffs) return;
+
+            var droot = new GameObject("Decor3D").transform;
+            droot.SetParent(root, false);
+            var keep = root;
+            root = droot;
+
+            BattleGrid grid = world.Grid;
+            float cellSize = world.Space.CellSize;
+
+            for (int i = 0; i < grid.CellCount; i++)
+            {
+                CellKind kind = grid.Get(i);
+                uint h = (uint)(i + 1) * 2246822519u;
+                h ^= h >> 15; h *= 2654435761u; h ^= h >> 13;
+                float roll = (h % 1000u) / 1000f;
+
+                if (kind == CellKind.BuildStrip && small)
+                {
+                    if (HomeBaseView.IsReservedCell(world, i)) continue;
+                    if (world.Scenery != null && world.Scenery.IsStanding(i)) continue;
+                    if (roll > decorChance) continue;
+
+                    // Koseye it: hash'in baska bitleriyle yon secilir.
+                    float sx = ((h >> 5) & 1u) == 0u ? -1f : 1f;
+                    float sy = ((h >> 6) & 1u) == 0u ? -1f : 1f;
+
+                    float pick = ((h >> 8) % 100u) / 100f;
+                    GameObject[] list = pick < 0.45f ? art.grassPrefabs
+                                      : pick < 0.80f ? art.flowerPrefabs : art.bushPrefabs;
+                    if (!Has3D(list)) list = Has3D(art.grassPrefabs) ? art.grassPrefabs : art.flowerPrefabs;
+                    if (!Has3D(list)) continue;
+
+                    Transform t = Create3D("Decor", i, Pick(list, i + (int)(h >> 11)), 1f, false);
+                    t.position += new Vector3(sx * 0.36f * cellSize, sy * 0.36f * cellSize, 0f);
+                    continue;
+                }
+
+                if (kind == CellKind.Blocked && cliffs && roll < cliffChance && TouchesPlayable(i))
+                {
+                    Create3D("Cliff", i, Pick(art.cliffPrefabs, i), cliffScale, false);
+                }
+            }
+
+            root = keep;
+            StaticBatchingUtility.Combine(droot.gameObject);
+        }
+
+        private bool TouchesPlayable(int cell)
+        {
+            BattleGrid grid = world.Grid;
+            int x = grid.X(cell), y = grid.Y(cell);
+            for (int d = 0; d < 4; d++)
+            {
+                int nx = x + (d == 0 ? 1 : d == 1 ? -1 : 0);
+                int ny = y + (d == 2 ? 1 : d == 3 ? -1 : 0);
+                if (!grid.InBounds(nx, ny)) continue;
+                CellKind k = grid.Get(grid.Index(nx, ny));
+                if (k == CellKind.Corridor || k == CellKind.BuildStrip) return true;
+            }
+            return false;
         }
 
         /// <summary>

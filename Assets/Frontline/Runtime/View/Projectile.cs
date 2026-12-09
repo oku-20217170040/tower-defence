@@ -154,7 +154,10 @@ namespace Frontline.Runtime
 
                 // Vardi: carpma patlamasi HEDEFIN uzerinde dogar ve
                 // sonene kadar onunla birlikte yol alir.
-                if (target != null)
+                // 3D carpma efekti dogduysa yere yatik sprite ek olarak
+                // CIZILMEZ (tepeden bakinca yassi turuncu yildiz gorunuyordu).
+                if (impact3D != null) { }
+                else if (target != null)
                     FxBurst.ImpactOn(impactSprite, target.transform, impactSize, impactColor);
                 else
                     FxBurst.Impact(impactSprite, to, impactSize, impactColor);

@@ -59,7 +59,7 @@ namespace Frontline.Runtime
         /// </summary>
         public static void Line(Vector2 origin, Vector2 direction, float length,
                                 float thickness, Color color, float seconds,
-                                int sortingOrder = 30)
+                                int sortingOrder = 30, float height = 0f)
         {
             if (length <= 0f || seconds <= 0f) return;
 
@@ -67,7 +67,9 @@ namespace Frontline.Runtime
             Transform t = flash.transform;
 
             // Cizgi ORTASINDAN konumlanir: sprite merkezden olceklenir.
-            t.position = origin + direction * (length * 0.5f);
+            // 3D: namlu yuksekliginde (z negatif = yukari).
+            Vector2 mid = origin + direction * (length * 0.5f);
+            t.position = new Vector3(mid.x, mid.y, -height);
             t.rotation = Quaternion.Euler(
                 0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
             t.localScale = new Vector3(length, thickness, 1f);
@@ -128,7 +130,8 @@ namespace Frontline.Runtime
         /// davranis (kameranin disina tasar).
         /// </param>
         public static void Spawn(Vector2 origin, Vector2 direction,
-                                 float thickness, float seconds, int hits, float reach = 0f)
+                                 float thickness, float seconds, int hits, float reach = 0f,
+                                 float height = 0f)
         {
             // Vurdugu birlik sayisi arttikca isin PARLAR - kalinlasmaz.
             // Kalinlasma inceligi bozuyordu; parlaklik ayni bilgiyi
@@ -142,7 +145,7 @@ namespace Frontline.Runtime
             // degismedi - degisen yalnizca cizginin nasil cizildigi.
             ElectricBeam.Spawn(origin, direction,
                                reach > 0f ? reach : OffscreenLength(origin, direction),
-                               thickness, c, seconds);
+                               thickness, c, seconds, height);
         }
 
         /// <summary>
@@ -155,10 +158,12 @@ namespace Frontline.Runtime
             Camera cam = Camera.main;
             if (cam == null) return 100f;
 
-            float halfHeight = cam.orthographic
-                ? cam.orthographicSize
-                : Mathf.Abs(cam.transform.position.z) * Mathf.Tan(
-                      cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            // Perspektif: gorunen zemin ufka kadar uzanir; far clip yeterli
+            // (sis zaten ucu gizler). Eski formul kamera yuksekligine
+            // dayaniyordu ve egik kamerada kisa kaliyordu.
+            if (!cam.orthographic) return cam.farClipPlane;
+
+            float halfHeight = cam.orthographicSize;
 
             float halfWidth = halfHeight * cam.aspect;
             float halfDiagonal = Mathf.Sqrt(halfWidth * halfWidth + halfHeight * halfHeight);

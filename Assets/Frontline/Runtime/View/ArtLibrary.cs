@@ -172,6 +172,9 @@ namespace Frontline.Runtime
         [Tooltip("Birlik olum kivilcimi.")]
         public GameObject deathPrefab;
 
+        [Tooltip("Yari saydam efekt malzemesi (Frontline/Fx): menzil halkasi, kubbe, radar dalgasi.")]
+        public Material fxMaterial;
+
         [Tooltip("Zemine yatan menzil halkasi (yaricap 1 birim).")]
         public GameObject rangeRingPrefab;
 

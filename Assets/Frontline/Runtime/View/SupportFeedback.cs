@@ -49,9 +49,25 @@ namespace Frontline.Runtime
             {
                 float s = go.transform.lossyScale.z;
                 fieldGo.transform.localPosition = new Vector3(0f, 0f, s > 0.0001f ? -0.04f / s : -0.04f);
+
+                // 3D yolu: yavaslatma kubbesi / radar dalgasi prefab'i. Efekt
+                // malzemesi yoksa sprite disk kalir (eski davranis).
+                ArtLibrary art = ArtLibrary.Instance;
+                GameObject prefab = art == null ? null
+                    : (tower.kind == TowerKind.Decoy ? art.radarWavePrefab : art.slowDomePrefab);
+                if (prefab != null && art.fxMaterial != null)
+                {
+                    fb.fx3D = Object.Instantiate(prefab, go.transform, false);
+                    fb.fx3D.name = tower.kind == TowerKind.Decoy ? "RadarWave3D" : "SlowDome3D";
+                    fb.ghost = GhostFx.Attach(fb.fx3D, Color.clear);
+                    fb.field.enabled = false;
+                }
             }
             return fb;
         }
+
+        private GameObject fx3D;
+        private GhostFx ghost;
 
         private void LateUpdate()
         {
@@ -82,6 +98,22 @@ namespace Frontline.Runtime
                 diameter = radius * 2f;
                 c = SlowColor;
                 c.a = 0.13f + 0.045f * Mathf.Sin(clock * 2.4f);
+            }
+
+            if (fx3D != null)
+            {
+                // Prefab yaricap 1 (kubbe de yukseklik 1). Dunya yaricapina
+                // oturtulur; kubbe yassi tutulur ki birlikleri ortmesin.
+                float p = Mathf.Max(0.0001f, transform.lossyScale.x);
+                float pz = Mathf.Max(0.0001f, transform.lossyScale.z);
+                float rWorld = diameter * 0.5f;
+                bool dome = tower.kind != TowerKind.Decoy;
+                float zScale = dome ? rWorld * 0.35f / pz : 1f;
+                fx3D.transform.localScale = new Vector3(rWorld / p, rWorld / p, zScale);
+                fx3D.transform.localPosition = new Vector3(0f, 0f, -0.04f / pz);
+                c.a = dome ? c.a * 1.1f : Mathf.Clamp01(c.a * 3f);
+                ghost.SetColor(c);
+                return;
             }
 
             field.color = c;

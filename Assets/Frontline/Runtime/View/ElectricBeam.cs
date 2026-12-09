@@ -49,6 +49,9 @@ namespace Frontline.Runtime
         private Color color;
         private float jitterTimer;
 
+        /// <summary>Hattin dunya z'si (yukseklik 3D'de namlu yuksekligi; negatif = yukari).</summary>
+        private float z;
+
         private static Material SharedMaterial()
         {
             if (sharedMaterial != null) return sharedMaterial;
@@ -106,11 +109,12 @@ namespace Frontline.Runtime
         /// Kalinlik DUNYA birimindedir ve hasar hattiyla ilgisi yoktur.
         /// </summary>
         public static void Spawn(Vector2 origin, Vector2 direction, float length,
-                                 float thickness, Color color, float seconds)
+                                 float thickness, Color color, float seconds, float height = 0f)
         {
             if (length <= 0f || seconds <= 0f) return;
 
             ElectricBeam beam = Rent();
+            beam.z = -height;
             beam.origin = origin;
             beam.direction = direction.normalized;
             beam.length = length;
@@ -144,7 +148,7 @@ namespace Frontline.Runtime
                     : Random.Range(-amplitude, amplitude) * envelope;
 
                 Vector2 p = origin + direction * (length * t) + perpendicular * offset;
-                points[i] = new Vector3(p.x, p.y, 0f);
+                points[i] = new Vector3(p.x, p.y, z);
             }
 
             glow.SetPositions(points);
