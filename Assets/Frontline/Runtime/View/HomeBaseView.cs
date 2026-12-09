@@ -44,6 +44,14 @@ namespace Frontline.Runtime
                  "yarisi haritanin disinda kalir.")]
         public float verticalOffset = 0.6f;
 
+        [Tooltip("Zemin katmani: halka yol + kapi rampasi. Birliklerin ALTINDA " +
+                 "cizilir (birlikler ustunde yurur). Bos ise ArtLibrary'den alinir.")]
+        public Sprite groundSprite;
+
+        [Tooltip("Zemin katmaninin cizim sirasi: kesif ortusunun ustu, " +
+                 "kulelerin ve birliklerin alti.")]
+        public int groundSortingOrder = 11;
+
         [Tooltip("Vurulunca sarsinti genligi (hucre orani).")]
         public float shakeAmplitude = 0.12f;
 
@@ -58,6 +66,7 @@ namespace Frontline.Runtime
         private Sprite impactSprite;
         private Vector2 anchor;
         private Color baseColor = Color.white;
+        private SpriteRenderer groundRenderer;
         private float flashTimer;
         private float shakeTimer;
         private int lastHp = int.MinValue;
@@ -75,6 +84,7 @@ namespace Frontline.Runtime
             if (art != null)
             {
                 if (sprite == null) sprite = art.baseSprite;
+                if (groundSprite == null) groundSprite = art.baseGroundSprite;
                 if (scale <= 0f) scale = art.baseScale;
                 if (art.baseTint.a > 0f) baseColor = art.baseTint;
 
@@ -91,6 +101,17 @@ namespace Frontline.Runtime
             spriteRenderer.color = baseColor;
             spriteRenderer.sortingOrder = sortingOrder;
             spriteRenderer.enabled = sprite != null;
+
+            // Zemin katmani AYRI bir nesnedir (cocuk degil): us vurulunca
+            // yapi sarsilir ama yol sarsilmamali.
+            if (groundSprite != null)
+            {
+                var groundGo = new GameObject("HomeBaseGround");
+                groundGo.transform.SetParent(transform.parent, false);
+                groundRenderer = groundGo.AddComponent<SpriteRenderer>();
+                groundRenderer.sprite = groundSprite;
+                groundRenderer.sortingOrder = groundSortingOrder;
+            }
 
             if (world != null)
             {
@@ -128,6 +149,49 @@ namespace Frontline.Runtime
 
             worldScale = world.Space.CellSize * scale;
             transform.localScale = new Vector3(worldScale, worldScale, 1f);
+
+            if (groundRenderer != null)
+            {
+                // Iki katman ayni kamerayla render edildi; ayni merkez ve
+                // ayni olcekle ust uste tam oturur (zemin dosyasi 2 kat genis).
+                groundRenderer.transform.position = anchor;
+                groundRenderer.transform.localScale = new Vector3(worldScale, worldScale, 1f);
+            }
+
+            ClearReservedScenery();
+        }
+
+        /// <summary>
+        /// Usse ait alandaki (halka yol + kapi onu) agac ve kayalari kaldirir:
+        /// yolun ustunde ortu durmamali. Odul VERMEZ - oyuncu yikmadi.
+        /// </summary>
+        private void ClearReservedScenery()
+        {
+            if (world.Scenery == null) return;
+
+            SceneryRewardRunner.Suppressed = true;
+            try
+            {
+                for (int cell = 0; cell < world.Grid.CellCount; cell++)
+                {
+                    if (!world.Scenery.IsStanding(cell)) continue;
+                    if (IsReservedCell(world, cell)) world.DamageScenery(cell, float.MaxValue);
+                }
+            }
+            finally
+            {
+                SceneryRewardRunner.Suppressed = false;
+            }
+        }
+
+        /// <summary>Bu hucre usse mi ait (kule kurulamaz, ortu durmaz).</summary>
+        public static bool IsReservedCell(Battlefield world, int cell)
+        {
+            if (world == null || world.Grid == null) return false;
+
+            float dx = world.Grid.X(cell) - world.Grid.X(world.BaseCell);
+            float dy = world.Grid.Y(cell) - world.Grid.Y(world.BaseCell);
+            return BaseGateGeometry.IsReserved(dx, dy);
         }
 
         private void OnHealthChanged(int hp)

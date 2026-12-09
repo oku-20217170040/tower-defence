@@ -171,6 +171,14 @@ namespace Frontline.Runtime
                 return;
             }
 
+            // Ussun cevresi (halka yol + kapi onu) usse aittir: dusman oradan
+            // dolanip kapiya yurur, ustune kule kurulamaz.
+            if (HomeBaseView.IsReservedCell(world, cell))
+            {
+                Debug.Log("[TowerPlacer] Buraya kurulamaz: us cevresi.");
+                return;
+            }
+
             // Hucre basina EN FAZLA bir kule (kullanici geri bildirimi,
             // 2 Eylul 2026). Kontrol yoktu; ayni hucreye ust uste kule
             // kurulup gorsel/mantik cakismasi olusabiliyordu.
@@ -432,7 +440,9 @@ namespace Frontline.Runtime
             starsGo.transform.localScale = new Vector3(inv, inv, 1f);
 
             var stars = starsGo.AddComponent<TowerStars>();
-            stars.Build(null); // Blender yildiz sprite'i eklenene kadar PrimitiveSprites.Star() kullanilir.
+            // Yildiz gorseli kutuphaneden gelir (tools/blender/library/ui.py);
+            // atanmamissa kodla cizilen yildiza duser.
+            stars.Build(art != null ? art.starSprite : null);
             tower.BindStars(stars);
 
             // Kalici (meta) yukseltme: oyuncu ana menude bu kule turu icin

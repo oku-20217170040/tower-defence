@@ -142,6 +142,20 @@ görsel, gerekirse dokunsal (titreşim) ve işitsel.
   her biri kendi görsel/işitsel işaretini taşır. Ayrıntıları her kulenin
   kod adımında belirlenir.
 
+## Üs: tek kapı (11 Kasım 2026)
+
+- Üs 2.5D bir kale; TEK kapısı kuzey surunda (düşmanın geldiği yöne bakar).
+- Düşman üsse yaklaşınca rotasını bırakır, kalenin çevresindeki halka
+  yoldan KISA taraftan dolanır ve kapıdan girer.
+- Hasar YALNIZCA kapı eşiğinden geçildiği an yazılır. Halka yolda yürüyen
+  birlik hâlâ hedeftir; orada ölürse üsse hasar yazılmaz.
+- Halka yol ve kapı önü üsse aittir: kule kurulamaz, ağaç/kaya durmaz.
+- Geometri `Core/Base/BaseGateGeometry.cs`, görsel
+  `tools/blender/library/base.py`; ikisi birlikte değişir.
+- Simülatör bu yürüyüşü modellemiyor (birliği üs hücresine kadar yürütür).
+  Oyunda birlik kapıya varana kadar birkaç saniye daha vurulabildiği için
+  gerçek oyun simülatörden bir miktar KOLAY olabilir; ölçülmedi.
+
 ## Kamera (11 Kasım 2026)
 
 - Harita sürüklenerek kaydırılır (tek parmak).

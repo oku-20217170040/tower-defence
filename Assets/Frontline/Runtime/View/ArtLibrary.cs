@@ -115,6 +115,13 @@ namespace Frontline.Runtime
         [Tooltip("Us sprite'i. Bos ise us cizilmez - oyun yine calisir.")]
         public Sprite baseSprite;
 
+        [Tooltip("Kule seviye yildizi (fx_star). Bos ise kodla cizilen yildiz kullanilir.")]
+        public Sprite starSprite;
+
+        [Tooltip("Usun zemin katmani (halka yol + kapi rampasi). Yapiyla ayni " +
+                 "kamerayla render edilir, iki kat genistir.")]
+        public Sprite baseGroundSprite;
+
         [Tooltip("Usun hucre cinsinden genisligi. Us bir KULE degil bir " +
                  "YERDIR; 1 hucrede kule gibi durur.")]
         public float baseScale = 2.2f;

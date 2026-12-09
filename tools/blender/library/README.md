@@ -14,7 +14,8 @@ yeniden modelleme, ana dosyayı açıp üzerinden devam et.**
 | `towers.py` | Topçu, Keskin Nişancı, Zaman Bozulması, Radar kuleleri. |
 | `scenery.py` | Ağaç, kaya, krater, dağ. |
 | `fx.py` | Mermi, namlu çakması, isabet, toz patlaması. |
-| `base.py` | Üs (komuta sığınağı). |
+| `base.py` | Üs: 2.5D, tek kapılı kale + halka yol (iki katman, eğik kamera). |
+| `ui.py` | Düğme, ikonlar, menzil halkası, hedef işareti, yıldız. Sistem Python'u + PIL. |
 | `units.py` | Yedi düşman birliği. |
 | `tiles.py` | Zemin döşemeleri. Blender değil, sistem Python'u + PIL ile çalışır. |
 
@@ -67,13 +68,15 @@ yeniden kurarlar, başka asset'lere dokunmazlar.
 | İsabet patlamaları | `FX_fx_{battery,ambush,beam}_impact` | `Sprites/Frontline/fx_*_impact.png` | `fx.py` |
 | Toz patlaması | `FX_fx_scenery_burst` | `Sprites/Frontline/fx_scenery_burst.png` | `fx.py` |
 | Birlikler (7 tür) | `UN_infantry`, `UN_scout`, `UN_soldier`, `UN_blind`, `UN_brood`, `UN_queen`, `UN_flyer` | `Sprites/Frontline/u_*.png` | `units.py` |
-| Üs | `BS_home` | `Sprites/Frontline/home_base.png` | `base.py` |
+| Üs (yapı + zemin) | `BS_home`, `BS_home_ground` | `Sprites/Frontline/home_base.png`, `home_base_ground.png` | `base.py` |
+| Arayüz ve işaretler | (Blender'da değil) | `Resources/UI/*.png`, `Sprites/Frontline/fx_range_ring.png`, `fx_focus_marker.png`, `fx_star.png` | `ui.py` |
 | Zemin döşemeleri | (Blender'da değil) | `Sprites/Frontline/tile_*.png` | `tiles.py` |
 
 Çıktı yolları `Assets/Frontline/` (kuleler) ve `Assets/` (diğerleri) altındadır.
 Kod adları eski: `battery` = Topçu, `ambush` = Makineli Tüfek, `beam` = Keskin Nişancı.
 
-Henüz yeni stile geçmeyenler: menzil halkası ve hedef işareti, yıldız rozeti, arayüz ikonları.
+Eski stilde kalan görsel yok. Üssün ölçüleri koda bağlıdır: `base.py`
+değişirse `Assets/Frontline/Core/Base/BaseGateGeometry.cs` de değişmeli.
 
 ## Yeni asset eklerken
 

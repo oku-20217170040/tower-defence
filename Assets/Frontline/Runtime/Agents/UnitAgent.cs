@@ -56,6 +56,17 @@ namespace Frontline.Runtime
         /// <summary>Usya ulasirsa bu kadar can eksiltir.</summary>
         public int damageToBase = 1;
 
+        [Tooltip("Acikken birlik usse YALNIZCA kapidan girer: yaklasinca " +
+                 "rotasini birakir, halka yoldan dolanir, kapidan gecer ve " +
+                 "hasar o an yazilir (bkz. Core/Base/BaseGateGeometry).")]
+        public bool entersThroughGate = true;
+
+        /// <summary>Su an halka yolda, kapiya dogru yuruyor mu.</summary>
+        public bool IsApproachingGate { get; private set; }
+
+        private readonly List<GatePoint> gatePoints = new List<GatePoint>();
+        private int gateIndex;
+
         /// <summary>
         /// Ucan birlik zemindeki alanlardan (yavaslatma, kirilganlik)
         /// ETKILENMEZ - 11 Kasim 2026 karari: ucani digerlerinden ayiran,
@@ -165,6 +176,18 @@ namespace Frontline.Runtime
         {
             if (!active) return;
 
+            if (IsApproachingGate)
+            {
+                UpdateGateApproach();
+                return;
+            }
+
+            if (entersThroughGate && ShouldBeginGateApproach())
+            {
+                BeginGateApproach();
+                return;
+            }
+
             int nextIndex = pathIndex + 1;
             if (nextIndex >= path.Count)
             {
@@ -192,6 +215,82 @@ namespace Frontline.Runtime
                 pathIndex = nextIndex;
                 EnterCell(path[pathIndex]);
             }
+        }
+
+        // ----------------------------------------------------- kapidan giris
+
+        /// <summary>Birligin us hucresine gore konumu, hucre cinsinden.</summary>
+        private Vector2 OffsetFromBase()
+        {
+            Vector2 baseWorld = world.Space.CellToWorld(world.BaseCell);
+            return ((Vector2)transform.position - baseWorld) / world.Space.CellSize;
+        }
+
+        private bool ShouldBeginGateApproach()
+        {
+            if (world == null || world.Grid == null) return false;
+
+            Vector2 d = OffsetFromBase();
+            return BaseGateGeometry.InTrigger(d.x, d.y);
+        }
+
+        /// <summary>
+        /// Rotayi birakir ve halka yola yonelir. Rotanin KALAN hucreleri
+        /// yine "gecilmis" sayilir: ordunun ogrenmesi (kesif izi) kapi
+        /// yuruyusunden etkilenmemeli - simulator birligi us hucresine
+        /// kadar yurutur, iz de oraya kadar yazilir.
+        /// </summary>
+        private void BeginGateApproach()
+        {
+            for (int i = pathIndex + 1; i < path.Count; i++)
+                EnterCell(path[i]);
+
+            Vector2 d = OffsetFromBase();
+            BaseGateGeometry.BuildApproach(d.x, d.y, gatePoints);
+
+            gateIndex = 0;
+            IsApproachingGate = true;
+        }
+
+        /// <summary>
+        /// Halka yol boyunca kapiya yurur. Bu sure boyunca birlik hala
+        /// HEDEFTIR: kuleler vurabilir, olurse usse hasar YAZILMAZ. Hasar
+        /// yalnizca kapi esigine varildigi an yazilir.
+        /// </summary>
+        private void UpdateGateApproach()
+        {
+            // Son nokta (Inside) gorsel icindir; mantik kapi esiginde biter.
+            int doorIndex = gatePoints.Count - 2;
+            if (gateIndex > doorIndex)
+            {
+                Arrive();
+                return;
+            }
+
+            float cell = world.Space.CellSize;
+            Vector2 baseWorld = world.Space.CellToWorld(world.BaseCell);
+            GatePoint gp = gatePoints[gateIndex];
+            Vector2 target = baseWorld + new Vector2(gp.X, gp.Y) * cell;
+
+            TurnToward(target - (Vector2)transform.position, Time.deltaTime);
+
+            float step = cellsPerSecond * profile.SpeedMultiplier / SlowFactorHere
+                         * cell * Time.deltaTime;
+            transform.position = Vector2.MoveTowards(transform.position, target, step);
+
+            if (((Vector2)transform.position - target).sqrMagnitude < 0.0001f)
+            {
+                gateIndex++;
+                if (gateIndex > doorIndex) Arrive();
+            }
+        }
+
+        /// <summary>Kapinin ici (dunya): giris gorselinin kayboldugu yer.</summary>
+        private Vector2 GateInsideWorld()
+        {
+            Vector2 baseWorld = world.Space.CellToWorld(world.BaseCell);
+            GatePoint inside = BaseGateGeometry.Inside;
+            return baseWorld + new Vector2(inside.X, inside.Y) * world.Space.CellSize;
         }
 
         /// <summary>Yon acisi: sprite'in yerel -Y ekseni verilen yone bakar.</summary>
@@ -271,8 +370,13 @@ namespace Frontline.Runtime
             var view = FindFirstObjectByType<HomeBaseView>();
             if (view == null) return;
 
-            BaseEntry.Spawn(sprite, world.Space.CellToWorld(world.BaseCell),
-                            view.sortingOrder);
+            // Kapidan giren birlik kapinin ICINE suzulur (yapinin altinda
+            // kaybolur); eski davranista us hucresine cekiliyordu.
+            Vector2 entryTarget = IsApproachingGate
+                ? GateInsideWorld()
+                : world.Space.CellToWorld(world.BaseCell);
+
+            BaseEntry.Spawn(sprite, entryTarget, view.sortingOrder);
         }
 
         /// <summary>

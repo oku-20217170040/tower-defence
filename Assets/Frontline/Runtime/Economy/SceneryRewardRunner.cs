@@ -15,6 +15,12 @@ namespace Frontline.Runtime
         public Battlefield world;
         public EconomyRunner economy;
 
+        /// <summary>
+        /// Acikken yikilan ortu odul vermez. Us kurulurken kendi alanindaki
+        /// agac/kayayi kaldirir; bunu oyuncu yikmadigi icin para kazandirmamali.
+        /// </summary>
+        public static bool Suppressed;
+
         private void Awake()
         {
             if (world == null) world = FindFirstObjectByType<Battlefield>();
@@ -33,7 +39,7 @@ namespace Frontline.Runtime
 
         private void OnSceneryCleared(int cell, SceneryKind kind, float maxHp)
         {
-            if (economy == null) return;
+            if (economy == null || Suppressed) return;
 
             int coins = SceneryReward.CoinsFor(maxHp);
             if (coins > 0) economy.Economy.Earn(coins);

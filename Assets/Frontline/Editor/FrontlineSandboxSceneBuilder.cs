@@ -124,6 +124,11 @@ namespace Frontline.EditorTools
             homeBaseView.world = world;
             homeBaseView.homeBase = homeBase;
 
+            // Sprite merkezi us hucresinin 0,9 hucre ustunde: yapinin zemin
+            // merkezi 1,2 hucre yukarida (BaseGateGeometry.CenterUp), egik
+            // kamera kadraji 0,3 hucre asagi kaydirildi (base.py TARGET_Y).
+            homeBaseView.verticalOffset = 0.9f;
+
             // ── Birlikler ────────────────────────────────────────────
             var spawnerGo = new GameObject("UnitSpawner");
             var spawner = spawnerGo.AddComponent<UnitSpawner>();
@@ -357,6 +362,13 @@ namespace Frontline.EditorTools
             };
 
             art.baseSprite = LoadSprite("home_base");
+
+            // 11 Kasim 2026: us 2.5D ve iki katman (tools/blender/library/base.py).
+            // Olcek: yapi kadraji 1,32 model birimi, 1 model birimi = 2,2 hucre
+            // -> 2,904 hucre. Zemin dosyasi iki kat genis, ayni olcekle cizilir.
+            art.baseGroundSprite = LoadSprite("home_base_ground");
+            art.starSprite = LoadSprite("fx_star");
+            art.baseScale = 2.904f;
             art.baseTint = own;
         }
 

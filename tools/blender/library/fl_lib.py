@@ -320,3 +320,40 @@ def render_collection(name, path, canvas=None, resolution=None):
     scene.render.resolution_x = RESOLUTION
     scene.render.resolution_y = RESOLUTION
     return path
+
+
+def render_tilted(name, path, canvas, tilt_deg, target_y=0.0, resolution=None):
+    """Koleksiyonu EGIK kamerayla render eder (2.5D yapilar icin).
+
+    Kamera hedefin KUZEYINDE durur ve guneye-asagi bakar: yapilarin kuzey
+    (+Y) cepheleri gorunur, catilar resimde asagi kayar. Oyunda dusman
+    kuzeyden geldigi icin bu, ussun dusmana bakan cephesini gosterir.
+    Resimde kuzey yine YUKARIDADIR.
+
+    target_y: kameranin baktigi zemin noktasi (birim). Yuksek yapilarda
+    catilar asagi kaydigi icin kadraji ortalamak uzere negatif verilir.
+    Zemin Y ekseninde cos(tilt) kadar sikisir; ayni tilt ve ayni target_y
+    ile render edilen iki katman ust uste TAM oturur.
+    """
+    root = bpy.data.collections[ROOT]
+    for coll in root.children:
+        coll.hide_render = coll.name != name
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+
+    scene = bpy.context.scene
+    cam = scene.camera
+    old = (cam.location.copy(), cam.rotation_euler.copy(), cam.data.ortho_scale)
+    tilt = math.radians(tilt_deg)
+
+    cam.data.ortho_scale = canvas
+    cam.rotation_euler = (-tilt, 0.0, 0.0)
+    cam.location = (0.0, target_y + 5.0 * math.sin(tilt), 5.0 * math.cos(tilt))
+    scene.render.resolution_x = resolution or RESOLUTION
+    scene.render.resolution_y = resolution or RESOLUTION
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+
+    cam.location, cam.rotation_euler, cam.data.ortho_scale = old
+    scene.render.resolution_x = RESOLUTION
+    scene.render.resolution_y = RESOLUTION
+    return path
