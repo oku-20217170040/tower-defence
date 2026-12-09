@@ -79,7 +79,7 @@ namespace Frontline.Tests
 
         private static RunSimulator.Settings Composition(float reinforce, float hp)
         {
-            var settings = RunSimulator.Settings.Default();
+            var settings = LegacyPace.Settings();
 
             UnitProfile soldier = UnitProfile.For(UnitType.Soldier);
             soldier.ReinforceMultiplier = reinforce;
@@ -124,7 +124,7 @@ namespace Frontline.Tests
             {
                 var planner = new EconomyPlanner(
                     EconomyPlanner.Costs.Default(),
-                    EconomyPlanner.Policy.Skilled(),
+                    LegacyPace.Skilled(),
                     Place,
                     settings.TotalWaves);
 

@@ -153,13 +153,13 @@ namespace Frontline.Core
             {
                 return new Settings
                 {
-                    BaseUnitHp = 10f,
+                    BaseUnitHp = UnitProfile.BaseHp,
                     HpGrowthPerWave = 0.10f,
                     BaseUnitsPerWave = 8,
                     UnitsAddedPerWave = 1f,
                     TotalWaves = 15,
                     HomeBaseHp = 30,
-                    CellsPerSecond = 2.5f,
+                    CellsPerSecond = UnitProfile.BaseCellsPerSecond,
                     SpawnInterval = 0.35f,
                     TickSeconds = 0.05f,
                     DepositPerCell = 0.5f,

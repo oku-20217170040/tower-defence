@@ -92,6 +92,26 @@ namespace Frontline.Core
     /// </summary>
     public struct UnitProfile
     {
+        /// <summary>
+        /// Taban birlik hizi (hucre/sn). Simulator (RunSimulator.Settings)
+        /// ve calisma zamani (UnitAgent) bunu okur; tek kaynak burasi.
+        ///
+        /// 10 Aralik 2026: 2,5 -> 1,75. Sikayet: "dusman oyuncu tepki
+        /// vermeden usse yetisiyor". Harita 13x30 -> 18x42 buyudu; ortalama
+        /// gecis (dogum -> us, en kisa yol) 32,4 hucre / 2,5 = 13,0 sn idi,
+        /// simdi 45,5 / 1,75 = 26,0 sn (2,0x). Olcum tablosu:
+        /// docs/notes/2026-12-10-denge-olcumleri.md.
+        /// </summary>
+        public const float BaseCellsPerSecond = 1.75f;
+
+        /// <summary>
+        /// Ilk dalgadaki taban birlik cani. 10 Aralik 2026: 10 -> 8,5.
+        /// Genis haritada (18) bir kule uc koridorun hepsini degil, en
+        /// fazla ikisini kapsiyor; bu kayip hiz/menzil ayariyla tam
+        /// kapanmadi (can 10'da usta %10 kazaniyordu, 9'da %55, 8,5'te %83).
+        /// </summary>
+        public const float BaseHp = 8.5f;
+
         public UnitType Type;
 
         public float HpMultiplier;

@@ -68,7 +68,7 @@ namespace Frontline.Tests
 
         private static RunSimulator.Settings OneWave(int bugCount)
         {
-            var s = RunSimulator.Settings.Default();
+            var s = LegacyPace.Settings();
             s.TotalWaves = 1;
             s.BaseUnitsPerWave = bugCount;
             s.UnitsAddedPerWave = 0f;

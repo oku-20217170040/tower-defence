@@ -16,7 +16,7 @@ namespace Frontline.Runtime
     public sealed class UnitAgent : MonoBehaviour
     {
         [Tooltip("Saniyede kac hucre ilerlesin.")]
-        public float cellsPerSecond = 2.5f;
+        public float cellsPerSecond = UnitProfile.BaseCellsPerSecond;
 
         [Tooltip("Gecerken her hucreye birakilan kesif izi.")]
         public float depositPerCell = 0.5f;

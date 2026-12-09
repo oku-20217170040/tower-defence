@@ -20,8 +20,14 @@ namespace Frontline.Runtime
                  "13x26'da run %100 kazaniyor (oldurme 218,3 / sizinti 6,8 / " +
                  "us 23,3); 15 genislikte ayni run TAMAMEN cokuyor " +
                  "(oldurme 5,7 / sizinti 30 / kazanma %0). " +
-                 "13'un uzerine cikmak isteyen ONCE olcsun.")]
-        public int width = 13;
+                 "13'un uzerine cikmak isteyen ONCE olcsun. " +
+                 "10 Ara 2026: 18'e cikarildi. 15'teki cokusun sebebi " +
+                 "bulundu: 13 genislikte koridorlar 1 hucre arayla sikisik, " +
+                 "menzil-4 bir kule UC koridoru birden kapsiyordu. 18'de " +
+                 "koridorlar arasi 3 hucre; kule en fazla iki koridor " +
+                 "kapsar. Denge hiz 1,75 / menzil 3,5 / can 8,5 ile " +
+                 "yeniden kuruldu (docs/notes/2026-12-10-denge-olcumleri.md).")]
+        public int width = 18;
 
         [Tooltip("Uzun eksen. 20'den 30'a cikarildi (23 Agu): harita artik " +
                  "ekrana sigmiyor, icinde geziliyor (MapCamera). " +
@@ -30,8 +36,9 @@ namespace Frontline.Runtime
                  "11x30'da 219,8 / 5,3 / 24,8 (12 seed, usta oyuncu). " +
                  "GENISLIK ise pahali: 15x26'da run tamamen cokuyor " +
                  "(oldurme 5,7, sizinti 30). Sebebi arastirilmadi; " +
-                 "genisletmek isteyen ONCE olcsun.")]
-        public int height = 30;
+                 "genisletmek isteyen ONCE olcsun. 10 Ara 2026: 42 " +
+                 "(gecis yolu 32,4 -> 45,5 hucre).")]
+        public int height = 42;
 
         [Tooltip("Kac dikey koridor uretilecek. Spec 9.4: en az 3.")]
         public int corridorCount = 3;

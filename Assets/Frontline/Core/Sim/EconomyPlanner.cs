@@ -145,7 +145,8 @@ namespace Frontline.Core
                     // hizali (Makineli Tufek = Ambush, Topcu = Battery, ...).
                     AmbushDps = 4f,
                     BatteryDps = TowerStats.CannonDps,
-                    TowerRadius = 4f,
+                    // Silah menzili ve Zaman Bozulmasi alani (10 Ara 2026: ikisi de 3,5).
+                    TowerRadius = TowerStats.WeaponRange,
 
                     // DIKKAT - bilincli sapma. Zaman Bozulmasi sv1 hizi 0,6'ya
                     // indirir (carpan 1,67); buradaki 2 ise SV3'un degeridir.
@@ -162,7 +163,7 @@ namespace Frontline.Core
                     BatteryThreatStrength = 4f,
                     BatteryTargeting = RunSimulator.Targeting.Blast,
                     BatteryBlastRadius = TowerStats.CannonBlastRadius,
-                    RadarRadius = 3f,
+                    RadarRadius = TowerStats.RadarAuraRadius,
                     RadarRangeBonus = 0.2f,
                     DraftGivesFreeTower = true,
                     FreeTowerEveryNWaves = 1,

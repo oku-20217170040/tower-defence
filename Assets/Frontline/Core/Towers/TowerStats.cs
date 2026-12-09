@@ -91,8 +91,9 @@ namespace Frontline.Core
 
         /// <summary>
         /// Radar'in Keskin Nisanci'ya verdigi menzil ekinin orani. Harita 13
-        /// hucre genisliginde; tam oranla sv3 radar + sv3 nisanci haritanin
+        /// hucre genislikken tam oranla sv3 radar + sv3 nisanci haritanin
         /// enini bastan basa kapsiyordu, bu yuzden YARIM (spec'teki acik nokta).
+        /// 18 genislikte de korunuyor: sv3 nisanci 8,5 x 1,2 = 10,2.
         /// </summary>
         public const float RadarShareForSniper = 0.5f;
 
@@ -106,13 +107,13 @@ namespace Frontline.Core
             switch (kind)
             {
                 case TowerKind.Ambush: // Makineli Tufek
-                    s.Range = 4f;
+                    s.Range = WeaponRange;
                     s.Dps = level == 1 ? 4f : 5.2f;       // sv2: ates hizi +%30
                     s.Targets = level == 3 ? 2 : 1;       // sv3: cift namlu
                     break;
 
                 case TowerKind.Battery: // Topcu
-                    s.Range = 4f;
+                    s.Range = WeaponRange;
                     s.ShotInterval = 1.2f;
                     s.ShotDamage = (level == 1 ? CannonDps : CannonDps * 1.3f) * s.ShotInterval;
                     s.BlastRadius = level == 1 ? CannonBlastRadius : CannonBlastRadius + 0.5f;
@@ -120,14 +121,14 @@ namespace Frontline.Core
                     break;
 
                 case TowerKind.Beam: // Keskin Nisanci
-                    s.Range = SniperRange + (level - 1) * 1.5f;
+                    s.Range = SniperRange + (level - 1) * SniperRangePerLevel;
                     s.ShotDamage = level == 1 ? 3f : 3.75f;
                     s.ShotInterval = level == 1 ? 2f : 1.6f;
                     if (level == 3) { s.PierceBonus = 1f; s.FollowUpOnKill = true; }
                     break;
 
                 case TowerKind.Minefield: // Zaman Bozulmasi
-                    s.AuraRadius = level == 1 ? 4f : 4.75f;
+                    s.AuraRadius = level == 1 ? SlowAuraRadius : SlowAuraRadius + 0.75f;
                     // sv2 ve sv3 OLCULMEDI; sv1'den guclu olmalari karar geregi.
                     float speed = level == 1 ? SlowSpeedLevel1 : (level == 2 ? 0.55f : 0.5f);
                     s.SlowFactor = 1f / speed;
@@ -135,7 +136,7 @@ namespace Frontline.Core
                     break;
 
                 case TowerKind.Decoy: // Radar
-                    s.AuraRadius = level == 1 ? 3f : 3.75f;
+                    s.AuraRadius = level == 1 ? RadarAuraRadius : RadarAuraRadius + 0.5f;
                     s.RangeBonus = 0.2f + 0.1f * (level - 1);
                     s.FireRateBonus = level == 3 ? 0.1f : 0f;
                     break;
@@ -168,8 +169,34 @@ namespace Frontline.Core
         public const float CannonDps = 2.5f;
         public const float CannonBlastRadius = 2.5f;
 
-        /// <summary>Keskin Nisanci sv1 menzili (hucre).</summary>
-        public const float SniperRange = 9f;
+        /// <summary>
+        /// Makineli Tufek ve Topcu menzili (hucre), uc seviyede de ayni.
+        ///
+        /// 10 Aralik 2026: 4 -> 3,5. Sikayet: "kule kapsama alanlari asiri".
+        /// 13 genislikte koridorlar 1 hucre arayla sikisikti; menzil-4 bir
+        /// kule haritanin %62'sini (cap 8 / 13) ve UC koridoru birden
+        /// kapsiyordu. Harita 18 genislige cikti; 3,5 ile cap 7 / 18 = %39:
+        /// iki koridor arasindaki serite kurulan kule iki koridoru kapsar,
+        /// ucuncusunu kapsamaz - kapsama artik bir secim. Birlik hizi da
+        /// 2,5 -> 1,75 dustugu icin menzildeki sure (2r / hiz) 3,2 sn'den
+        /// 4,0 sn'ye cikti. Olcum: docs/notes/2026-12-10-denge-olcumleri.md.
+        /// </summary>
+        public const float WeaponRange = 3.5f;
+
+        /// <summary>
+        /// Keskin Nisanci sv1 menzili (hucre). En uzun menzil ama sinirli:
+        /// 10 Aralik 2026'da 9 -> 6,5 (seviye basi +1,5 -> +1; sv3 8,5).
+        /// Orta koridorun yanindaki seritten uc koridoru da gorur, haritanin
+        /// boyunu (42) gormez.
+        /// </summary>
+        public const float SniperRange = 6.5f;
+        public const float SniperRangePerLevel = 1f;
+
+        /// <summary>Zaman Bozulmasi sv1 alan yaricapi. 10 Ara 2026: 4 -> 3,5 (silah menziliyle ayni oran).</summary>
+        public const float SlowAuraRadius = 3.5f;
+
+        /// <summary>Radar sv1 etki yaricapi (degismedi: 3). Seviye eki 0,75 -> 0,5.</summary>
+        public const float RadarAuraRadius = 3f;
 
         /// <summary>
         /// Bir radarin bir kuleye verdigi menzil eki: Keskin Nisanci yarim

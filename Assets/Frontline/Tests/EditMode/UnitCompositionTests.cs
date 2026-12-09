@@ -77,7 +77,7 @@ namespace Frontline.Tests
 
         private Averages Measure(UnitMix[] composition, int seedCount)
         {
-            var settings = RunSimulator.Settings.Default();
+            var settings = LegacyPace.Settings();
             settings.Composition = composition;
 
             float killed = 0f, leaked = 0f;
@@ -86,7 +86,7 @@ namespace Frontline.Tests
             {
                 var planner = new EconomyPlanner(
                     EconomyPlanner.Costs.Default(),
-                    EconomyPlanner.Policy.Skilled(),
+                    LegacyPace.Skilled(),
                     Place,
                     settings.TotalWaves);
 

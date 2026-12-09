@@ -130,7 +130,7 @@ namespace Frontline.Tests
 
             var planner = new EconomyPlanner(
                 ReferenceCosts(),
-                EconomyPlanner.Policy.Default(),
+                LegacyPace.Default(),
                 Place,
                 settings.TotalWaves);
 
@@ -195,7 +195,7 @@ namespace Frontline.Tests
         /// <summary>Referans run'in oynandigi kosullar. Bugunku dengeden bagimsizdir.</summary>
         private static RunSimulator.Settings ReferenceSettings()
         {
-            var settings = RunSimulator.Settings.Default();
+            var settings = LegacyPace.Settings();
             settings.HpGrowthPerWave = 0.15f;
 
             // Referans run TABAN SAPMA 0,35 ile ve izcisiz oynandi. Taban
@@ -235,7 +235,7 @@ namespace Frontline.Tests
 
             for (int s = 0; s < seedCount; s++)
             {
-                var policy = EconomyPlanner.Policy.Default();
+                var policy = LegacyPace.Default();
                 policy.BatteryTargeting = targeting;
                 policy.BatteryDps = dps;
 

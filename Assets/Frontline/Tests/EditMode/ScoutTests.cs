@@ -79,7 +79,7 @@ namespace Frontline.Tests
         /// <summary>Dalga basina koridor entropisinin ortalamasi.</summary>
         private float MeasureEntropy(float baseNoise, float scoutShare, int seedCount)
         {
-            var settings = RunSimulator.Settings.Default();
+            var settings = LegacyPace.Settings();
             settings.ExplorationNoise = baseNoise;
 
             if (scoutShare > 0f)
@@ -105,7 +105,7 @@ namespace Frontline.Tests
             {
                 var planner = new EconomyPlanner(
                     EconomyPlanner.Costs.Default(),
-                    EconomyPlanner.Policy.Skilled(),
+                    LegacyPace.Skilled(),
                     Place,
                     settings.TotalWaves);
 
@@ -121,7 +121,7 @@ namespace Frontline.Tests
         {
             // Taban sapma 0,12'de ordu kendi basina kesif yapamaz.
             // Olculen: 0,428.
-            float stuck = MeasureEntropy(RunSimulator.Settings.Default().ExplorationNoise,
+            float stuck = MeasureEntropy(LegacyPace.Settings().ExplorationNoise,
                                          scoutShare: 0f, seedCount: 20);
 
             Assert.Less(stuck, 0.55f,
@@ -133,9 +133,9 @@ namespace Frontline.Tests
         public void Scouts_CarryTheExploration()
         {
             float withoutScouts = MeasureEntropy(
-                RunSimulator.Settings.Default().ExplorationNoise, 0f, seedCount: 20);
+                LegacyPace.Settings().ExplorationNoise, 0f, seedCount: 20);
             float withScouts = MeasureEntropy(
-                RunSimulator.Settings.Default().ExplorationNoise,
+                LegacyPace.Settings().ExplorationNoise,
                 UnitRoster.ScoutShare, seedCount: 20);
 
             Assert.Greater(withScouts, withoutScouts + 0.1f,
@@ -174,7 +174,7 @@ namespace Frontline.Tests
             // olculunce tam tersi cikti: erken 0,329 -> gec 0,619. Sebep
             // spec 3.5'tir - kuleler dikildikce ordu korunmayan koridoru
             // aramaya devam eder. Yerlesme diye bir sey olmuyor.
-            var settings = RunSimulator.Settings.Default();
+            var settings = LegacyPace.Settings();
             settings.Composition = UnitRoster.Default();
 
             float early = 0f, late = 0f;
@@ -184,7 +184,7 @@ namespace Frontline.Tests
             {
                 var planner = new EconomyPlanner(
                     EconomyPlanner.Costs.Default(),
-                    EconomyPlanner.Policy.Skilled(),
+                    LegacyPace.Skilled(),
                     Place,
                     settings.TotalWaves);
 

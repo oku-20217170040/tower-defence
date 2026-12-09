@@ -90,7 +90,7 @@ namespace Frontline.Tests
         /// </summary>
         private Averages Measure(UnitProfile? queen, float share, int seedCount)
         {
-            var settings = RunSimulator.Settings.Default();
+            var settings = LegacyPace.Settings();
 
             var mixes = new List<UnitMix>
             {
@@ -127,7 +127,7 @@ namespace Frontline.Tests
             {
                 var planner = new EconomyPlanner(
                     EconomyPlanner.Costs.Default(),
-                    EconomyPlanner.Policy.Skilled(),
+                    LegacyPace.Skilled(),
                     Place,
                     settings.TotalWaves);
 

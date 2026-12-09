@@ -93,7 +93,12 @@ namespace Frontline.Tests
         /// </summary>
         private Averages Measure(EconomyPlanner.Policy policy, int seedCount)
         {
-            var settings = RunSimulator.Settings.Default();
+            // 10 Aralik 2026: 21 Agustos run'i hiz 2,5 / can 10 / menzil 4 ile
+            // oynandi; referans o tempoyu olcmeli (bkz. LegacyPace). Yeni
+            // tempoyla (1,75 / 8,5 / 3,5) bu 11x20 haritada usta us cani
+            // 28,4 / ortalama 22,1 cikiyor: sikisik geometride oyun doyuyor
+            // ve "alim sirasi onemli" farki (>8) 6,3'e iniyor.
+            var settings = LegacyPace.Settings();
 
             // 21 Agustos run'i TABAN SAPMA 0,35 ile ve izcisiz oynandi.
             // Taban ayni gun ilerleyen saatlerde 0,12'ye dusuruldu (kesif
@@ -137,7 +142,7 @@ namespace Frontline.Tests
         {
             // Olculen (20 seed): oldurme 219,3 · sizinti 5,7 · besin 65,6 · us 24,3
             // Gercek run:        oldurme 221   · sizinti 4   · besin 70   · us 26
-            var avg = Measure(EconomyPlanner.Policy.Skilled(), seedCount: 20);
+            var avg = Measure(LegacyPace.Skilled(), seedCount: 20);
 
             Assert.That(avg.Killed, Is.InRange(195f, 245f), "Oldurme gercek run'dan sapti: " + avg.Killed);
             Assert.That(avg.Leaked, Is.InRange(1f, 10f), "Sizinti gercek run'dan sapti: " + avg.Leaked);
@@ -156,8 +161,8 @@ namespace Frontline.Tests
             // Oyunun su anki en buyuk zorluk dugmesi denge sayilari degil,
             // oyuncunun alim sirasi. Bu fark kapanirsa (ornegin butun kuleler
             // esit degerli hale gelirse) oyun karar barindirmayi birakir.
-            var skilled = Measure(EconomyPlanner.Policy.Skilled(), seedCount: 20);
-            var average = Measure(EconomyPlanner.Policy.Default(), seedCount: 20);
+            var skilled = Measure(LegacyPace.Skilled(), seedCount: 20);
+            var average = Measure(LegacyPace.Default(), seedCount: 20);
 
             Assert.Greater(skilled.HomeBaseHpLeft, average.HomeBaseHpLeft + 8f,
                 "Alim sirasi artik onemli degil: usta=" + skilled.HomeBaseHpLeft +
@@ -171,7 +176,7 @@ namespace Frontline.Tests
             // bildirimiyle acildi (baslangic besini 50 -> 90) ve zorluk bu
             // kadar dustu. Bu bir HATA degil, kayitli bir gercek: geri
             // sikilastirilirsa bu test de guncellenmeli.
-            var avg = Measure(EconomyPlanner.Policy.Skilled(), seedCount: 20);
+            var avg = Measure(LegacyPace.Skilled(), seedCount: 20);
 
             Assert.AreEqual(100, avg.WinPercent, "Usta oyun artik kazanmiyor: %" + avg.WinPercent);
         }

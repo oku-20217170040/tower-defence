@@ -48,7 +48,7 @@ namespace Frontline.Runtime
 
         [Header("Zorluk")]
         [Tooltip("Ilk dalgadaki birlik cani.")]
-        public float baseUnitHp = 10f;
+        public float baseUnitHp = Frontline.Core.UnitProfile.BaseHp;
 
         [Tooltip("Her dalga canin artis orani. 0,10 olcumle secildi: 0,15'te " +
                  "ekonominin HICBIR dugmesi calismiyordu. Yetersiz kule sayisi " +

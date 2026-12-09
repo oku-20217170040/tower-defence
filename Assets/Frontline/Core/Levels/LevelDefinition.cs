@@ -32,8 +32,9 @@ namespace Frontline.Core
         public string Name = "Yeni Seviye";
 
         // ── Harita (Battlefield/MapTemplate ile birebir ayni anlam) ──────
-        public int Width = 13;
-        public int Height = 30;
+        // 10 Aralik 2026: 13x30 -> 18x42 (Battlefield ile ayni; gerekce orada).
+        public int Width = 18;
+        public int Height = 42;
         public int CorridorCount = 3;
         public int CorridorWidth = 2;
         public int RungCount = 4;
@@ -47,7 +48,7 @@ namespace Frontline.Core
         public int TotalWaves = 15;
         public int BaseUnitsPerWave = 8;
         public float UnitsAddedPerWave = 1f;
-        public float BaseUnitHp = 10f;
+        public float BaseUnitHp = UnitProfile.BaseHp;
         public float HpGrowthPerWave = 0.10f;
 
         public LevelDefinition Clone()

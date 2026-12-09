@@ -116,7 +116,7 @@ namespace Frontline.Tests
 
         private Averages Measure(TowerKind[] buyOrder, float shotDamage, float shotInterval, int seedCount)
         {
-            var settings = RunSimulator.Settings.Default();
+            var settings = LegacyPace.Settings();
 
             // Isin OYNANAN kurulumda olculur: taban sapma 0,12 ve %25 izci.
             // Bu satir olmadan test saf piyade ordusunu olcerdi - oyunun
@@ -138,7 +138,7 @@ namespace Frontline.Tests
 
             for (int s = 0; s < seedCount; s++)
             {
-                var policy = EconomyPlanner.Policy.Skilled();
+                var policy = LegacyPace.Skilled();
                 policy.BuyOrder = buyOrder;
                 policy.BeamShotDamage = shotDamage;
                 policy.BeamShotInterval = shotInterval;
