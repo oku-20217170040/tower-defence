@@ -411,7 +411,7 @@ namespace Frontline.Runtime
             if (GetComponent<UnitView3D>() != null && art3 != null && art3.deathPrefab != null)
             {
                 View3D.SpawnFx(art3.deathPrefab, transform.position + Vector3.back * 0.25f,
-                               Quaternion.identity, world.Space.CellSize, 0.3f, FxProp.Mode.PuffAndShrink);
+                               Quaternion.identity, world.Space.CellSize * 1.7f, 0.5f, FxProp.Mode.PuffAndShrink);
             }
             else
             DeathPuff.Spawn(transform.position, new Color(1f, 0.95f, 0.8f, 0.9f),
