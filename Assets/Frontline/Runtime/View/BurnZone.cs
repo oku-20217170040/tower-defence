@@ -35,6 +35,8 @@ namespace Frontline.Runtime
             zone.flame = go.AddComponent<SpriteRenderer>();
             zone.flame.sprite = sprite != null ? sprite : PrimitiveSprites.Circle();
             zone.flame.sortingOrder = sortingOrder;
+            // 3D alevler varken yere yatik turuncu disk cizilmez.
+            zone.flame.enabled = ArtLibrary.Instance == null || ArtLibrary.Instance.craterFlamePrefab == null;
             zone.flame.color = FlameColor;
 
             float size = zone.flame.sprite.bounds.size.x;
@@ -52,6 +54,7 @@ namespace Frontline.Runtime
             if (flameRoot != null) Destroy(flameRoot);
         }
 
+        private float nextPuff;
         private Transform[] flames3D;
         private float[] flamePhase;
         private float[] flameSize;
@@ -99,6 +102,12 @@ namespace Frontline.Runtime
             }
 
             TowerWeapon.DamageInRadius(world, transform.position, radius, dps * Time.deltaTime);
+
+            if (Time.time >= nextPuff)
+            {
+                nextPuff = Time.time + 0.09f;
+                Blast.Ember((Vector2)transform.position + Random.insideUnitCircle * radius * 0.8f, radius);
+            }
 
             // Alev titrer ve sonuna dogru soner: oyuncu alanin ne zaman
             // bitecegini gorsun.

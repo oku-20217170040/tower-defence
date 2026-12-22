@@ -45,9 +45,11 @@ namespace Frontline.Runtime
 
         private static Projectile Rent()
         {
-            if (pool.Count > 0)
+            // Sahne degisince havuzdaki nesneler yok olur; olu kayitlar atlanir.
+            while (pool.Count > 0)
             {
                 Projectile reused = pool.Pop();
+                if (reused == null) continue;
                 reused.gameObject.SetActive(true);
                 return reused;
             }
@@ -149,8 +151,7 @@ namespace Frontline.Runtime
             if (delta.magnitude <= step)
             {
                 if (impact3D != null)
-                    View3D.SpawnFx(impact3D, new Vector3(to.x, to.y, -height3D * 0.6f), Quaternion.identity,
-                                   Mathf.Max(0.3f, impactSize), 0.25f, FxProp.Mode.PuffAndShrink);
+                    Blast.Hit(new Vector3(to.x, to.y, -0.3f), Mathf.Max(0.3f, impactSize) * 0.7f, new Color(1f, 0.86f, 0.55f));
 
                 // Vardi: carpma patlamasi HEDEFIN uzerinde dogar ve
                 // sonene kadar onunla birlikte yol alir.

@@ -8,7 +8,10 @@ namespace Frontline.Core
     {
         None = 0,
         Tree = 1,
-        Rock = 2
+        Rock = 2,
+
+        /// <summary>Koy yapisi (kulube, kuyu, kagni, korkuluk, cesme): yikilinca enkazi mevzi olur.</summary>
+        House = 3
     }
 
     /// <summary>

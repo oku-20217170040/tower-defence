@@ -158,8 +158,15 @@ namespace Frontline.EditorTools
             EnsureMaterial(TerrainMaterialPath, "Frontline/Terrain", null);
             EnsureMaterial(WaterMaterialPath, "Frontline/Water", null);
             EnsureMaterial(FxMaterialPath, "Frontline/Fx", null);
+            EnsureMaterial(ToonAutumnMaterialPath, "Frontline/Toon", m => m.SetTexture("_BaseMap",
+                AssetDatabase.LoadAssetAtPath<Texture2D>(PaletteAutumnPath)));
+            EnsureMaterial(ParticleMaterialPath, "Frontline/Particle", null);
             AssetDatabase.SaveAssets();
         }
+
+        public const string PaletteAutumnPath = ArtRoot + "/Textures/palette_autumn.png";
+        public const string ToonAutumnMaterialPath = MaterialFolder + "/FL_Toon_Autumn.mat";
+        public const string ParticleMaterialPath = MaterialFolder + "/FL_Particle.mat";
 
         private static void EnsureMaterial(string path, string shaderName, System.Action<Material> setup)
         {
@@ -174,7 +181,8 @@ namespace Frontline.EditorTools
                 AssetDatabase.CreateAsset(mat, path);
             }
             mat.shader = shader;
-            mat.enableInstancing = false;
+            // Ayakta ortu RenderMeshInstanced ile cizilir (SceneryView); SRP Batcher'i bozmaz.
+            mat.enableInstancing = true;
             setup?.Invoke(mat);
             EditorUtility.SetDirty(mat);
         }

@@ -67,6 +67,11 @@ Shader "Frontline/Water"
                 // Iki kademeli parilti: toon hissi, yumusak gradyan yok.
                 float glint = step(1.6, w);
                 float3 color = input.color.rgb * (1.0 + glint * _Glint);
+                // Akintiyla kayan ince, kirik kopuk cizgileri (tepeden bakista su okunur).
+                float2 q = input.positionWS.xy;
+                float line1 = sin(q.y * 5.2 + sin(q.x * 1.3 + t) * 1.2 + t * 0.5);
+                float gate = sin(q.x * 1.9 - t * 1.6 + sin(q.y * 2.1) * 2.0);
+                color = lerp(color, float3(0.88, 0.96, 0.97), step(0.955, line1) * step(0.35, gate) * 0.65);
                 color = FL_MixFog(color, input.fogFactor);
                 return float4(color, 1);
             }

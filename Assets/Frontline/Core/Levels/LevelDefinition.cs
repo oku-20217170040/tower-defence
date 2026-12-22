@@ -10,7 +10,9 @@ namespace Frontline.Core
     public enum LevelTheme
     {
         Default = 0,
-        Snow = 1
+        Snow = 1,
+        Autumn = 2,
+        Night = 3
     }
 
     /// <summary>
@@ -44,6 +46,32 @@ namespace Frontline.Core
         public int Seed = 0;
         public LevelTheme Theme = LevelTheme.Default;
 
+        /// <summary>Patika kivrimi (bkz. MapTemplate.Winding). 0 = duz koridor.</summary>
+        public int Winding = 0;
+
+        /// <summary>Elle cizilmis harita plani (Blueprints). Bos = eski koridor ureteci.</summary>
+        public string Blueprint = "";
+        public bool Mirror = false;
+
+        /// <summary>Doga olaylari dizisi, 3. dalgadan itibaren her uc dalgada bir harf (bkz. Nature).</summary>
+        public string Nature = "";
+
+        /// <summary>Son dalgada gelen dev bocek; Infantry = yok.</summary>
+        public UnitType Boss = UnitType.Infantry;
+
+        // ── Sefer (yerlesik seviyeler, bkz. Campaign) ────────────────────
+        /// <summary>Oyuncunun gordugu ad. Bos ise Name gosterilir.</summary>
+        public string Title = "";
+
+        /// <summary>Seviye baslarken gosterilen tek cumle (yeni dusman/kule).</summary>
+        public string Intro = "";
+
+        /// <summary>Acik kule sayisi (Campaign.TowerOrder sirasiyla).</summary>
+        public int TowerCount = 5;
+
+        /// <summary>Dusman bilesimi kademesi (UnitRoster.ForTier). 4 = eski varsayilan.</summary>
+        public int EnemyTier = 4;
+
         // ── Dalgalar (RunController ile birebir ayni anlam) ──────────────
         public int TotalWaves = 15;
         public int BaseUnitsPerWave = 8;
@@ -66,6 +94,15 @@ namespace Frontline.Core
                 RockHealth = RockHealth,
                 Seed = Seed,
                 Theme = Theme,
+                Winding = Winding,
+                Blueprint = Blueprint,
+                Mirror = Mirror,
+                Nature = Nature,
+                Boss = Boss,
+                Title = Title,
+                Intro = Intro,
+                TowerCount = TowerCount,
+                EnemyTier = EnemyTier,
                 TotalWaves = TotalWaves,
                 BaseUnitsPerWave = BaseUnitsPerWave,
                 UnitsAddedPerWave = UnitsAddedPerWave,

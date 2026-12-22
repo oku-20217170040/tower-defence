@@ -83,6 +83,33 @@ namespace Frontline.Runtime
         }
 
         /// <summary>
+        /// Ekranda ustune dokunulan AYAKTA ortu (ev, agac, kaya). Kamera egik
+        /// oldugu icin bir evin catisina dokunan isin, zemine evin ARKASINDAKI
+        /// hucrede deger; kule oraya kurulunca evin ustunde duruyor gibi olurdu.
+        /// </summary>
+        public static bool ScreenToScenery(Camera camera, Vector3 screen, Battlefield world, out int cell)
+        {
+            cell = -1;
+            if (camera == null || world == null || world.Scenery == null) return false;
+            screen.z = 0f;
+            Ray ray = camera.ScreenPointToRay(screen);
+            for (int i = 6; i >= 0; i--)
+            {
+                float h = i * 0.12f;
+                Vector2 p;
+                int c;
+                if (!IntersectHeight(ray, h, out p) || !world.Space.WorldToCell(p, out c)) continue;
+                if (!world.Scenery.IsStanding(c)) continue;
+                float top = world.Scenery.KindAt(c) == Frontline.Core.SceneryKind.Rock ? 0.3f : 0.75f;
+                Vector2 off = (p - world.Space.CellToWorld(c)) / world.Space.CellSize;
+                if (h > top || (i > 0 && off.sqrMagnitude > 0.2f)) continue;   // hucre kosesi bosluktur
+                cell = c;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Ekran noktasinin altindaki hucre. Zemine degmiyorsa ya da nokta
         /// izgara disindaysa false doner.
         /// </summary>

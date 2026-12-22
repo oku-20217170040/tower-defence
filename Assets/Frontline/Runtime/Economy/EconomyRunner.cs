@@ -155,7 +155,15 @@ namespace Frontline.Runtime
         public int CostFor(TowerKind kind)
         {
             if (freeVouchers[(int)kind] > 0) return 0;
+            return ListPrice(kind);
+        }
 
+        /// <summary>
+        /// Bedava kule hakkini YOK SAYAN fiyat. Yukseltme maliyeti buradan
+        /// turer; CostFor'dan turerse eldeki hak butun yukseltmeleri bedava yapar.
+        /// </summary>
+        public int ListPrice(TowerKind kind)
+        {
             int raw = BaseCostFor(kind) + costStepPerSameKind * CountOf(kind);
             int off = discountPercent[(int)kind];
             if (off <= 0) return raw;

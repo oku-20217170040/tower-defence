@@ -53,6 +53,17 @@ namespace Frontline.Runtime
                  "en az 4 catallanma ister.")]
         public int rungCount = 4;
 
+        [Tooltip("Patika kivrimi (hucre). 0 = duz koridor.")]
+        public int winding = 2;
+
+        [Tooltip("Elle cizilmis harita plani (Core/MapGen/Blueprints). Bos = eski uretec.")]
+        public string blueprint = "";
+        public bool mirror;
+
+        [Tooltip("Yikilabilir ortunun yuzde kaci koy yapisi olsun (kulube, kuyu, kagni...).")]
+        [Range(0, 60)]
+        public int housePercent = 16;
+
         [Header("Yikilabilir Ortu")]
         [Tooltip("Koridor disi hucrelerin yuzde kaci kaya/agac olur. Ortu " +
                  "bastan engeldir; vurulup yikilinca CUKUR birakir ve o hucreye " +
@@ -150,6 +161,79 @@ namespace Frontline.Runtime
         public int BaseCell { get; private set; }
 
         /// <summary>Birliklerin girebilecegi hucreler: ust banttaki koridor hucreleri.</summary>
+        /// <summary>
+        /// Koyun dunya konumu. Planli haritada yol iki hucre genistir ve koye ortadan
+        /// girer; koy de iki hucrenin tam ortasina oturur (yarim hucre sola).
+        /// </summary>
+        public Vector2 BaseAnchor
+        {
+            get
+            {
+                Vector2 p = Space.CellToWorld(BaseCell);
+                if (Planned) p.x -= 0.5f * Space.CellSize;
+                return p;
+            }
+        }
+
+        public bool Planned { get { return Blueprints.Has(blueprint); } }
+
+        /// <summary>Butun yuvalar (harf sirasiyla) ve bu dalgada acik olanlar.</summary>
+        public List<List<int>> Gates { get; private set; } = new List<List<int>>();
+        public List<int> OpenGates { get; private set; } = new List<int>();
+
+        /// <summary>Su anki dalganin doga olayi (Kind = None: acik hava).</summary>
+        public NatureWave Nature { get; private set; }
+
+        /// <summary>Dalga hazirlandi: yuvalar ve hava belli (geri sayim basinda).</summary>
+        public event Action<int> WavePrepared;
+
+        /// <summary>Doga olayi bitti; kapanan yollar (varsa) yeniden acildi.</summary>
+        public event Action<NatureWave> NatureEnded;
+
+        /// <summary>
+        /// Gelecek dalganin yuvalarini ve doga olayini kurar. Geri sayim BASINDA
+        /// cagrilir ki oyuncu nereden geleceklerini gorup hazirlansin.
+        /// Haritada yuruyen bocek yokken cagrilmalidir (rota dogumda bir kez cizilir).
+        /// </summary>
+        public void PrepareWave(int wave, int totalWaves)
+        {
+            ReopenRoads();
+            LevelDefinition level = LevelSelection.Current();
+            Nature = Frontline.Core.Nature.ForWave(level, Grid, wave);
+            if (Nature.Closed != null)
+                foreach (int c in Nature.Closed) Grid.Set(c, CellKind.Blocked);
+
+            OpenGates = GridWays.ActiveGates(Gates.Count, wave, totalWaves, level != null ? level.Seed : seed);
+            spawnCells.Clear();
+            foreach (int g in OpenGates) spawnCells.AddRange(Gates[g]);
+            if (WavePrepared != null) WavePrepared(wave);
+        }
+
+        /// <summary>Sel cekilir, kayalar temizlenir: kapanan yollar geri acilir.</summary>
+        public void ReopenRoads()
+        {
+            if (Nature.Closed != null)
+                foreach (int c in Nature.Closed) Grid.Set(c, CellKind.Corridor);
+            NatureWave old = Nature;
+            Nature = new NatureWave();
+            if (old.Kind != NatureKind.None && NatureEnded != null) NatureEnded(old);
+        }
+
+        public Vector2 GateWorld(int gate)
+        {
+            Vector2 sum = Vector2.zero;
+            foreach (int c in Gates[gate]) sum += Space.CellToWorld(c);
+            return sum / Gates[gate].Count;
+        }
+
+        /// <summary>Yuvanin baktigi yon (haritadan disari, birim vektor).</summary>
+        public Vector2 GateOut(int gate)
+        {
+            int c = Gates[gate][0];
+            if (Grid.Y(c) == Grid.Height - 1) return Vector2.up;
+            return Grid.X(c) == 0 ? Vector2.left : Vector2.right;
+        }
+
         public IReadOnlyList<int> SpawnCells => spawnCells;
 
         private readonly List<int> spawnCells = new List<int>();
@@ -381,11 +465,7 @@ namespace Frontline.Runtime
         /// </summary>
         private void ApplySelectedLevelIfAny()
         {
-            string name = LevelSelection.SelectedLevelName;
-            if (string.IsNullOrEmpty(name)) return;
-
-            var catalog = LevelStore.Load();
-            var level = catalog.Find(name);
+            var level = LevelSelection.Current();
             if (level == null) return;
 
             width = level.Width;
@@ -397,13 +477,14 @@ namespace Frontline.Runtime
             treeHealth = level.TreeHealth;
             rockHealth = level.RockHealth;
             seed = level.Seed;
+            winding = level.Winding;
+            blueprint = level.Blueprint;
+            mirror = level.Mirror;
 
             var art = FindFirstObjectByType<ArtLibrary>();
             if (art != null)
             {
-                art.theme = level.Theme == Frontline.Core.LevelTheme.Snow
-                    ? SceneryTheme.Snow
-                    : SceneryTheme.Default;
+                art.theme = (SceneryTheme)(int)level.Theme;
             }
         }
 
@@ -421,7 +502,10 @@ namespace Frontline.Runtime
                 CorridorCount = corridorCount,
                 CorridorWidth = corridorWidth,
                 RungCount = rungCount,
-                SceneryPercent = sceneryPercent
+                SceneryPercent = sceneryPercent,
+                Winding = winding,
+                Blueprint = blueprint,
+                Mirror = mirror
             };
 
             var generator = new MapGenerator();
@@ -438,7 +522,7 @@ namespace Frontline.Runtime
             while (attempt < MaxGenerationAttempts)
             {
                 candidate = generator.Generate(template, activeSeed + attempt);
-                result = validator.Validate(candidate, maxCostGap);
+                result = validator.Validate(candidate, maxCostGap, template);
 
                 if (result.IsValid) break;
                 attempt++;
@@ -455,7 +539,7 @@ namespace Frontline.Runtime
 
             // Ortu haritadan SONRA kurulur: hangi hucrelerin ortu oldugunu
             // uretici isaretler, canlarini bu adim dagitir.
-            Scenery = generator.BuildScenery(Grid, activeSeed + attempt, treeHealth, rockHealth);
+            Scenery = generator.BuildScenery(Grid, activeSeed + attempt, treeHealth, rockHealth, housePercent);
             Scenery.Cleared += OnSceneryCleared;
             Scenery.ClearedDetailed += OnSceneryClearedDetailed;
 
@@ -515,14 +599,11 @@ namespace Frontline.Runtime
         {
             BaseCell = Grid.Index(Grid.Width / 2, 0);
 
+            Nature = new NatureWave();
+            Gates = GridWays.Gates(Grid);
+            OpenGates = GridWays.ActiveGates(Gates.Count, 1, 10, seed);
             spawnCells.Clear();
-            int topRow = Grid.Height - 1;
-            for (int x = 0; x < Grid.Width; x++)
-            {
-                int cell = Grid.Index(x, topRow);
-                if (Grid.IsWalkable(cell))
-                    spawnCells.Add(cell);
-            }
+            foreach (int g in OpenGates) spawnCells.AddRange(Gates[g]);
         }
 
         /// <summary>Rastgele bir giris hucresi secer.</summary>

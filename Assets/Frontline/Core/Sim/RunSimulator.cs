@@ -149,6 +149,15 @@ namespace Frontline.Core
             /// </summary>
             public UnitMix[] Composition;
 
+            /// <summary>Dalgaya gore dogum hucreleri; bos ise kurucudaki liste.</summary>
+            public Func<int, IReadOnlyList<int>> SpawnsForWave;
+
+            /// <summary>Dalgaya gore doga olayi; bos ise hep acik hava.</summary>
+            public Func<int, NatureWave> NatureForWave;
+
+            /// <summary>Son dalgaya eklenen dev bocek; Infantry = yok.</summary>
+            public UnitType Boss;
+
             public static Settings Default()
             {
                 return new Settings
@@ -267,7 +276,7 @@ namespace Frontline.Core
         }
 
         private readonly BattleGrid grid;
-        private readonly IReadOnlyList<int> spawnCells;
+        private IReadOnlyList<int> spawnCells;
         private readonly int baseCell;
 
         public RunSimulator(BattleGrid grid, IReadOnlyList<int> spawnCells, int baseCell)
@@ -361,6 +370,15 @@ namespace Frontline.Core
                 int toSpawn = (int)Math.Round(
                     settings.BaseUnitsPerWave + settings.UnitsAddedPerWave * (wave - 1));
 
+                if (settings.SpawnsForWave != null) spawnCells = settings.SpawnsForWave(wave);
+                NatureWave nature = settings.NatureForWave != null ? settings.NatureForWave(wave) : new NatureWave();
+                if (nature.Closed != null) foreach (int c in nature.Closed) grid.Set(c, CellKind.Blocked);
+                Settings now = settings;
+                now.CellsPerSecond *= nature.UnitSpeed;
+                float lightning = nature.LightningEvery;
+                bool bossDue = settings.Boss != UnitType.Infantry && wave == settings.TotalWaves;
+                if (bossDue) toSpawn++;
+
                 float spawnTimer = 0f;
                 float elapsed = 0f;
                 active.Clear();
@@ -375,6 +393,7 @@ namespace Frontline.Core
                     if (toSpawn > 0 && spawnTimer <= 0f)
                     {
                         UnitProfile profile = PickProfile(settings.Composition, wave, random);
+                        if (bossDue && toSpawn == 1) profile = UnitProfile.BossOf(settings.Boss);
 
                         var unit = Spawn(finder, model, random, recon, unitHp, pool,
                                          settings, profile, BaseExplorationNoise);
@@ -393,7 +412,7 @@ namespace Frontline.Core
 
                     // Hareket
                     for (int i = 0; i < active.Count; i++)
-                        Advance(active[i], slow, recon, decoy, settings, dt);
+                        Advance(active[i], slow, recon, decoy, now, dt);
 
                     // Ates. Kuleler hedeflerini AYNI anlik durumdan secer;
                     // sirali modelde bu adim yoktu ve her birlik her kulenin
@@ -401,7 +420,22 @@ namespace Frontline.Core
                     // Yeni kurulan isinlar icin sayac yeri acilir.
                     while (beamTimers.Count < towers.Count) beamTimers.Add(0f);
 
-                    Fire(towers, active, settings, dt, beamTimers);
+                    Fire(towers, active, settings, dt, beamTimers, nature);
+
+                    // Firtina: yildirim rastgele bir bocegin tepesine duser.
+                    if (lightning > 0f && active.Count > 0 && (lightning -= dt) <= 0f)
+                    {
+                        lightning = nature.LightningEvery;
+                        Unit hit = active[random.Next(active.Count)];
+                        int hc = hit.Path[hit.PathIndex];
+                        const float r2 = NatureWave.LightningRadius * NatureWave.LightningRadius;
+                        for (int i = 0; i < active.Count; i++)
+                        {
+                            int c = active[i].Path[active[i].PathIndex];
+                            float lx = grid.X(c) - grid.X(hc), ly = grid.Y(c) - grid.Y(hc);
+                            if (lx * lx + ly * ly <= r2) active[i].Hp -= unitHp * NatureWave.LightningHpShare;
+                        }
+                    }
 
                     // Sonuclari isle
                     for (int i = active.Count - 1; i >= 0; i--)
@@ -453,11 +487,13 @@ namespace Frontline.Core
                             if (unit.Profile.ClearsRecon) recon.Clear();
 
                             result.TotalLeaked++;
-                            baseHp--;
+                            baseHp -= unit.Profile.DamageToBase;
                             Recycle(unit, active, pool, i);
                         }
                     }
                 }
+
+                if (nature.Closed != null) foreach (int c in nature.Closed) grid.Set(c, CellKind.Corridor);
 
                 float waveEntropy = NormalizedEntropy(waveColumns, midRow);
                 if (wave < result.WaveEntropy.Length) result.WaveEntropy[wave] = waveEntropy;
@@ -623,7 +659,7 @@ namespace Frontline.Core
         }
 
         private void Fire(List<TowerSpec> towers, List<Unit> active, Settings settings,
-                          float dt, List<float> beamTimers)
+                          float dt, List<float> beamTimers, NatureWave nature)
         {
             for (int t = 0; t < towers.Count; t++)
             {
@@ -632,6 +668,11 @@ namespace Frontline.Core
 
                 float radarBonus = RadarBonusFor(towers, tower);
                 if (radarBonus > 0f) tower.Radius *= 1f + radarBonus;
+
+                tower.Radius *= nature.TowerRange;
+                tower.Dps *= nature.TowerRate;
+                tower.ShotInterval /= nature.TowerRate;
+                tower.ShotDamage *= nature.BeamDamage;
 
                 float radiusSq = tower.Radius * tower.Radius;
 

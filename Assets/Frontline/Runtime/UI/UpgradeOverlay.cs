@@ -6,157 +6,69 @@ using Frontline.Core.UI;
 namespace Frontline.Runtime.UI
 {
     /// <summary>
-    /// Ana menu "GUNCELLE" ekrani (3 Eylul 2026 gece plani, FAZ 3):
-    /// referans oyundaki gibi, HER kule turunun HER seviyesi icin ayri
-    /// KALICI (run'lar arasi) yukseltme satin alinir. Bu, oyun-ici gecici
-    /// yukseltmeden (Emplacement.Upgrade, TowerActionPanel) TAMAMEN AYRI -
-    /// burada satin alinan kademe MetaState'e (biyokutle karsiliginda)
-    /// kalici yazilir ve her YENI run'da TowerPlacer o kuleyi dogrudan o
-    /// seviyede kurar (bkz. TowerPlacer.permanentMeta / StartingLevelOf).
-    ///
-    /// SettingsOverlay ile ayni uslup: kod ile kurulur (UiKit), kendi
-    /// kendini yok eder. MetaProgressStore'u DOGRUDAN kullanir - Ana Menu
-    /// sahnesinde bir RunController olmadigi icin MetaProgressRunner
-    /// (RunController'a bagli) burada YOK, State'i kendisi yukler/kaydeder.
+    /// Atolye: tohumla KALICI kule yukseltmesi. Alinan kademe her yeni oyunda
+    /// gecerlidir (TowerPlacer.permanentMeta); hemen diske yazilir.
     /// </summary>
     public sealed class UpgradeOverlay : MonoBehaviour
     {
-        private static readonly TowerKind[] Towers =
-        {
-            TowerKind.Battery,
-            TowerKind.Ambush,
-            TowerKind.Decoy,
-            TowerKind.Minefield,
-            TowerKind.Beam,
-        };
-
-        private RectTransform root;
-        private Text biomassText;
-        private Text[] rowLabels;
-        private Button[] rowButtons;
         private MetaState state;
+        private RectTransform rows;
+        private Text wallet;
+        private System.Action closed;
 
-        public static UpgradeOverlay Open(RectTransform parentCanvas)
+        public static UpgradeOverlay Open(RectTransform parent, System.Action onClosed = null)
         {
-            var go = new GameObject("GuncelleOverlay", typeof(RectTransform));
-            go.transform.SetParent(parentCanvas, false);
-            var overlay = go.AddComponent<UpgradeOverlay>();
-            overlay.Build();
-            return overlay;
-        }
+            var go = new GameObject("AtolyeOverlay", typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var o = go.AddComponent<UpgradeOverlay>();
+            o.closed = onClosed;
+            o.state = MetaProgressStore.Load();
+            RectTransform card = UiKit.Dialog((RectTransform)go.transform, "ATÖLYE", 0.04f, 0.08f, 0.96f, 0.90f);
 
-        private void Build()
-        {
-            state = MetaProgressStore.Load();
-
-            root = (RectTransform)transform;
-            UiKit.Stretch(root);
-
-            UiKit.Panel("Karartma", root, new Color(0f, 0f, 0f, 0.75f));
-
-            var panel = UiKit.Container("Panel", root);
-            UiKit.SetAnchors(panel, 0.06f, 0.1f, 0.94f, 0.9f);
-            UiKit.Panel("Zemin", panel, new Color(0.1f, 0.12f, 0.11f, 0.97f));
-            UiKit.Stretch((RectTransform)panel.GetChild(0));
-
-            var title = UiKit.Container("Baslik", panel);
-            UiKit.SetAnchors(title, 0.05f, 0.9f, 0.95f, 0.98f);
-            UiKit.Label("Metin", title, 32, TextAnchor.MiddleCenter,
-                new Color(0.92f, 0.9f, 0.85f)).text = "GUNCELLE";
-
-            var biomassRow = UiKit.Container("Biyokutle", panel);
-            UiKit.SetAnchors(biomassRow, 0.05f, 0.82f, 0.95f, 0.9f);
-            biomassText = UiKit.Label("Metin", biomassRow, 22, TextAnchor.MiddleCenter,
-                new Color(0.75f, 0.9f, 0.75f));
-
-            int count = Towers.Length;
-            rowLabels = new Text[count];
-            rowButtons = new Button[count];
-
-            // Basliktan/biyokutleden sonra kalan (0.08 - 0.80 arasi) dikey
-            // alani kule basina esit sirit halinde boler.
-            float top = 0.80f;
-            float bottom = 0.06f;
-            float rowHeight = (top - bottom) / count;
-            float gap = rowHeight * 0.12f;
-
-            for (int i = 0; i < count; i++)
+            UiKit.IconAt(card, UiKit.Icon("seed"), 0.29f, 0.875f, 0.40f, 0.935f);
+            o.wallet = UiKit.TextAt(card, "", 56, UiKit.Ink, 0.42f, 0.87f, 0.90f, 0.94f, TextAnchor.MiddleLeft);
+            UiKit.TextAt(card, "Tohum her savaştan gelir. Yükseltme kalıcıdır.", 36, UiKit.Rgb(0x7a5a3a), 0.05f, 0.83f, 0.95f, 0.875f);
+            o.rows = UiKit.Container("Satirlar", card);
+            UiKit.TextButton(card, "KAPAT", 52, UiKit.Brick, 0.25f, 0.02f, 0.75f, 0.095f, () =>
             {
-                TowerKind kind = Towers[i];
-                float rowTop = top - i * rowHeight;
-                float rowBottom = rowTop - rowHeight + gap;
-
-                var row = UiKit.Button("Satir_" + kind, panel, new Color(0.18f, 0.22f, 0.26f, 0.95f));
-                var rowRect = row.GetComponent<RectTransform>();
-                UiKit.SetAnchors(rowRect, 0.06f, rowBottom, 0.94f, rowTop);
-
-                var label = UiKit.Label("Metin", row.transform, 22, TextAnchor.MiddleCenter,
-                    new Color(0.92f, 0.9f, 0.85f));
-
-                rowLabels[i] = label;
-                rowButtons[i] = row;
-
-                TowerKind capturedKind = kind;
-                row.onClick.AddListener(() => TryBuy(capturedKind));
-            }
-
-            var closeButton = UiKit.Button("Kapat", panel, new Color(0.4f, 0.2f, 0.2f, 0.95f));
-            UiKit.SetAnchors(closeButton.GetComponent<RectTransform>(), 0.34f, 0.005f, 0.66f, 0.05f);
-            UiKit.Label("Metin", closeButton.transform, 22, TextAnchor.MiddleCenter,
-                new Color(0.92f, 0.9f, 0.85f)).text = "KAPAT";
-            closeButton.onClick.AddListener(Close);
-
-            Refresh();
-        }
-
-        private void TryBuy(TowerKind kind)
-        {
-            if (state.TryUpgradeTowerPermanent(kind))
-                MetaProgressStore.Save(state);
-
-            Refresh();
+                Destroy(go);
+                if (o.closed != null) o.closed();
+            });
+            o.Refresh();
+            return o;
         }
 
         private void Refresh()
         {
-            biomassText.text = "Biyokutle: " + state.Biomass;
+            wallet.text = state.Biomass + " tohum";
+            for (int i = rows.childCount - 1; i >= 0; i--) Destroy(rows.GetChild(i).gameObject);
 
-            for (int i = 0; i < Towers.Length; i++)
+            const float top = 0.82f, h = 0.142f;
+            for (int i = 0; i < Campaign.TowerOrder.Length; i++)
             {
-                TowerKind kind = Towers[i];
-                int step = state.PermanentStepOf(kind);
-                int level = 1 + step; // suan kule bu run'lar arasi kademede kuruluyor
-                string name = HudFormat.TowerName(kind);
+                TowerKind kind = Campaign.TowerOrder[i];
+                float y1 = top - h * i, y0 = y1 - h + 0.012f;
+                RectTransform row = UiKit.Card("Satir_" + kind, rows, UiKit.Rgb(0xe2c993));
+                UiKit.SetAnchors(row, 0.04f, y0, 0.96f, y1);
+                UiKit.IconAt(row, UiKit.TowerIcon(kind), 0.02f, 0.1f, 0.2f, 0.95f);
 
-                if (step >= PermanentUpgradeCatalog.MaxPermanentSteps)
+                int step = state.PermanentStepOf(kind);
+                bool max = step >= PermanentUpgradeCatalog.MaxPermanentSteps;
+                UiKit.TextAt(row, HudFormat.TowerName(kind), 48, UiKit.Ink, 0.22f, 0.52f, 0.66f, 0.92f, TextAnchor.MiddleLeft);
+                UiKit.TextAt(row, max ? "En yüksek seviyede başlar" : "Seviye " + (step + 2) + " başlar: " + TowerInfoBuilder.UpgradeEffect(kind, step + 1),
+                    34, UiKit.Rgb(0x7a5a3a), 0.22f, 0.12f, 0.67f, 0.52f, TextAnchor.MiddleLeft);
+                if (max)
                 {
-                    rowLabels[i].text = name + " - Seviye " + level + " (TAM)";
-                    rowButtons[i].interactable = false;
-                    SetRowTint(i, new Color(0.16f, 0.2f, 0.17f, 0.95f));
+                    UiKit.IconAt(row, UiKit.Icon("star"), 0.75f, 0.2f, 0.9f, 0.85f);
                     continue;
                 }
 
                 int cost = PermanentUpgradeCatalog.CostFor(kind, step);
-                bool affordable = state.CanAfford(cost);
-
-                rowLabels[i].text = name + " - Seviye " + level + " -> " + (level + 1) +
-                    "   " + HudFormat.Price(cost, affordable);
-                rowButtons[i].interactable = affordable;
-                SetRowTint(i, affordable
-                    ? new Color(0.18f, 0.22f, 0.26f, 0.95f)
-                    : new Color(0.14f, 0.14f, 0.14f, 0.85f));
+                bool can = state.CanAfford(cost);
+                Button b = UiKit.TextButton(row, cost.ToString(), 46, can ? UiKit.Green : UiKit.Dim, 0.68f, 0.2f, 0.97f, 0.85f,
+                    () => { if (state.TryUpgradeTowerPermanent(kind)) MetaProgressStore.Save(state); Refresh(); }, "seed");
+                b.interactable = can;
             }
-        }
-
-        private void SetRowTint(int index, Color color)
-        {
-            var image = rowButtons[index].GetComponent<Image>();
-            if (image != null) image.color = color;
-        }
-
-        private void Close()
-        {
-            Destroy(gameObject);
         }
     }
 }

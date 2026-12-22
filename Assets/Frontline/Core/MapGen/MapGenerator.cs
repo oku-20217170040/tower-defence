@@ -17,12 +17,18 @@ namespace Frontline.Core
         /// <summary>Bos hucrenin kalici engel olarak kalma olasiligi (yuzde).</summary>
         private const int BlockedChancePercent = 8;
 
+        /// <summary>Koy yapisinin cani, kayanin kati.</summary>
+        public const float HouseHealthShare = 1.5f;
+
         /// <summary>Kaya orani (kalani agac). Kaya dayanikli, agac ucuz hedeftir.</summary>
         private const int RockSharePercent = 40;
 
         /// <summary>Ayni seed her zaman ayni haritayi uretir.</summary>
         public BattleGrid Generate(MapTemplate template, int seed)
         {
+            if (Blueprints.Has(template.Blueprint))
+                return Blueprints.Build(template.Blueprint, template.Mirror, template.SceneryPercent, seed);
+
             if (template.Width <= 0 || template.Height <= 0)
                 throw new ArgumentOutOfRangeException(nameof(template), "Sablon boyutlari pozitif olmali.");
             if (template.CorridorCount <= 0)
@@ -32,6 +38,13 @@ namespace Frontline.Core
 
             var grid = new BattleGrid(template.Width, template.Height);
             var random = new Random(seed);
+
+            if (template.Winding > 0)
+            {
+                CarveWinding(grid, template, random);
+                FillRemainder(grid, template, random);
+                return grid;
+            }
 
             // Koridorlari dar eksende, ARALARINDA VE KENARLARINDA bosluk kalacak
             // sekilde yerlestir. Kenara yapisik koridorun tek tarafinda kurulum
@@ -77,6 +90,77 @@ namespace Frontline.Core
             FillRemainder(grid, template, random);
 
             return grid;
+        }
+
+        /// <summary>
+        /// Kivrilan koy patikalari: her patika satir satir asagi iner ve hedef
+        /// yanina dogru birer hucre kayar (kayma satirinda iki konum birden
+        /// oyulur, yani yol her zaman 4-komsu baglidir). Komsu patikalar
+        /// arasinda en az iki hucre serit kalir; kenara degmez.
+        /// </summary>
+        private static void CarveWinding(BattleGrid grid, MapTemplate t, Random random)
+        {
+            int n = t.CorridorCount, cw = t.CorridorWidth, h = t.Height;
+            int gap = Math.Max(1, (t.Width - n * cw) / (n + 1));
+            var starts = new int[n, h];
+
+            for (int c = 0; c < n; c++)
+            {
+                int home = gap * (c + 1) + c * cw;
+                int offset = 0;
+                int target = (random.Next(0, 2) == 0 ? -1 : 1) * random.Next(1, t.Winding + 1);
+                int hold = random.Next(1, 4);
+
+                for (int y = 0; y < h; y++)
+                {
+                    int next = offset;
+                    if (y > 2 && y < h - 2 && --hold <= 0)
+                    {
+                        if (offset != target)
+                        {
+                            next += Math.Sign(target - offset);
+                            hold = random.Next(1, 3);
+                        }
+                        else
+                        {
+                            target = -Math.Sign(target) * random.Next(1, t.Winding + 1);
+                            hold = random.Next(2, 6);
+                        }
+                    }
+
+                    int x = home + next;
+                    int min = c == 0 ? 1 : starts[c - 1, y] + cw + 2;
+                    int max = t.Width - 1 - cw - (n - 1 - c) * (cw + 2);
+                    if (x < min || x > max) { x = home + offset; next = offset; }
+                    // Soldaki komsu yaklastiysa zorunlu kay (en cok bir hucre).
+                    if (x < min) { x++; next++; }
+                    offset = next;
+                    starts[c, y] = x;
+
+                    for (int w = 0; w < cw; w++) grid.Set(grid.Index(x + w, y), CellKind.Corridor);
+                    if (y > 0 && starts[c, y - 1] != x)
+                        for (int w = 0; w < cw; w++) grid.Set(grid.Index(starts[c, y - 1] + w, y), CellKind.Corridor);
+                }
+            }
+
+            // Ust ve alt baglanti: yalnizca patikalar arasinda (kenara tasmaz).
+            foreach (int y in new[] { 0, h - 1 })
+                for (int x = starts[0, y]; x < starts[n - 1, y] + cw; x++)
+                    grid.Set(grid.Index(x, y), CellKind.Corridor);
+
+            // Ara patikalar: her bosluk kendi satirinda baglanir (merdiven gibi durmasin).
+            int first = 3, last = h - 4;
+            int count = Math.Min(t.RungCount, Math.Max(0, (last - first + 1) / 3));
+            for (int r = 0; r < count; r++)
+            {
+                int band = (last - first + 1) / count;
+                for (int c = 0; c + 1 < n; c++)
+                {
+                    int y = first + r * band + random.Next(0, Math.Max(1, band - 1));
+                    for (int x = starts[c, y] + cw; x < starts[c + 1, y]; x++)
+                        grid.Set(grid.Index(x, y), CellKind.Corridor);
+                }
+            }
         }
 
         /// <summary>
@@ -153,7 +237,8 @@ namespace Frontline.Core
         /// dayaniklidir; hangisinin nereye dustugu seed'e baglidir ki ayni
         /// seed ayni haritayi versin.
         /// </summary>
-        public SceneryMap BuildScenery(BattleGrid grid, int seed, float treeHealth, float rockHealth)
+        public SceneryMap BuildScenery(BattleGrid grid, int seed, float treeHealth, float rockHealth,
+                                       int houseSharePercent = 0)
         {
             if (grid == null) throw new ArgumentNullException(nameof(grid));
 
@@ -169,9 +254,13 @@ namespace Frontline.Core
             for (int i = 0; i < cells.Count; i++)
             {
                 bool rock = random.Next(0, 100) < RockSharePercent;
-                scenery.Place(cells[i],
-                    rock ? SceneryKind.Rock : SceneryKind.Tree,
-                    rock ? rockHealth : treeHealth);
+                SceneryKind kind = grid.HintAt(cells[i]);
+                if (kind == SceneryKind.None)
+                    kind = random.Next(0, 100) < houseSharePercent ? SceneryKind.House
+                         : rock ? SceneryKind.Rock : SceneryKind.Tree;
+                scenery.Place(cells[i], kind,
+                    kind == SceneryKind.House ? rockHealth * HouseHealthShare
+                    : kind == SceneryKind.Rock ? rockHealth : treeHealth);
             }
 
             return scenery;

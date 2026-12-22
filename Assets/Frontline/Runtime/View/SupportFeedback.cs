@@ -25,7 +25,7 @@ namespace Frontline.Runtime
         private float cellSize = 1f;
         private float clock;
 
-        private static readonly Color SlowColor = new Color(0.86f, 0.12f, 0.14f, 1f);
+        private static readonly Color SlowColor = new Color(0.93f, 0.90f, 0.82f, 1f);
         private static readonly Color PingColor = new Color(1f, 0.92f, 0.55f, 1f);
 
         public static SupportFeedback Attach(GameObject go, Emplacement tower, Transform top,

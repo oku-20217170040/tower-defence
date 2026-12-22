@@ -164,6 +164,11 @@ namespace Frontline.Runtime
 
             // Perspektif kamerada da dogru: ekran isini zeminle kesistirir.
             int cell;
+            if (GridPick.ScreenToScenery(targetCamera, screenPosition, world, out cell))
+            {
+                Refused?.Invoke("Önce yıkılmalı: kuleler hedef alır, yeri açılır.");
+                return;
+            }
             if (!GridPick.ScreenToCell(targetCamera, screenPosition, world.Space, world.Heights, out cell))
                 return;
 
@@ -217,7 +222,6 @@ namespace Frontline.Runtime
             Place(Selected, cell, cost);
         }
 
-        /// <summary>Verilen hucrede zaten bir kule var mi?</summary>
         /// <summary>
         /// Secili kuleyi bir kademe yukseltmeyi dener: ekonomiden dus,
         /// basarirsa Emplacement.Upgrade() cagirir. Kule zaten 3. seviyedeyse
@@ -230,7 +234,7 @@ namespace Frontline.Runtime
             if (tower == null || tower.Level >= Emplacement.MaxLevel) return false;
             if (economy == null) return false;
 
-            int baseCost = economy.CostFor(tower.kind);
+            int baseCost = economy.ListPrice(tower.kind);
             int cost = Emplacement.UpgradeCost(baseCost, tower.Level);
 
             if (!economy.Economy.TrySpend(cost)) return false;
@@ -268,6 +272,24 @@ namespace Frontline.Runtime
             return true;
         }
 
+        /// <summary>Bos yere degil, bir engele dokunuldu (arayuz kisa bir not gosterir).</summary>
+        public event System.Action<string> Refused;
+
+        /// <summary>
+        /// Kule kurma kuralinin TEK yeri: bos cimen, koyun avlusu degil, ayakta
+        /// ev/agac/kaya yok, baska kule yok. Menu acikken durum degisebilir;
+        /// satin almadan hemen once de sorulur.
+        /// </summary>
+        public bool CanBuild(int cell)
+        {
+            return world != null && world.Grid != null && cell >= 0 && cell < world.Grid.CellCount
+                && world.Grid.Get(cell) == Frontline.Core.CellKind.BuildStrip
+                && (world.Scenery == null || !world.Scenery.IsStanding(cell))
+                && !HomeBaseView.IsReservedCell(world, cell)
+                && !IsOccupied(cell);
+        }
+
+        /// <summary>Verilen hucrede zaten bir kule var mi?</summary>
         private bool IsOccupied(int cell)
         {
             var towers = world.Towers;
@@ -528,8 +550,7 @@ namespace Frontline.Runtime
             {
                 PopScale.Play(go);
                 if (art != null)
-                    View3D.SpawnFx(art.dustPrefab, go.transform.position, Quaternion.identity,
-                                   diameter, 0.5f, FxProp.Mode.PuffAndShrink);
+                    Blast.Land(go.transform.position, 1f);
             }
 
             Debug.Log("[TowerPlacer] " + kind + " kuruldu, hucre=" + cell);

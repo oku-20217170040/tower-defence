@@ -17,6 +17,9 @@ namespace Frontline.Core
         /// kurulamaz, ama CANI VARDIR. Can bitince hucre BuildStrip'e (cukura)
         /// doner ve oraya mevzi kurulabilir. Bkz. <see cref="SceneryMap"/>.
         /// </summary>
-        Scenery = 3
+        Scenery = 3,
+
+        /// <summary>Nehir / gol: yurunmez, kurulmaz, yikilmaz. Kopru hucresi Corridor'dur (BattleGrid.IsBridge).</summary>
+        Water = 4
     }
 }

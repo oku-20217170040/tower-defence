@@ -24,6 +24,16 @@ namespace Frontline.Runtime
             }
         }
 
+        /// <summary>Secili seviye: once yerlesik sefer, sonra seviye uretecinin kaydi; yoksa null.</summary>
+        public static Frontline.Core.LevelDefinition Current()
+        {
+            string name = SelectedLevelName;
+            if (string.IsNullOrEmpty(name)) return null;
+            if (name == Frontline.Core.Campaign.EndlessName) return Frontline.Core.Campaign.Endless(LevelProgress.EndlessSeed);
+            if (name == Frontline.Core.Campaign.DailyName) return Frontline.Core.Campaign.Daily(LevelProgress.Today);
+            return Frontline.Core.Campaign.Find(name) ?? LevelStore.Load().Find(name);
+        }
+
         public static void Clear()
         {
             PlayerPrefs.DeleteKey(Key);

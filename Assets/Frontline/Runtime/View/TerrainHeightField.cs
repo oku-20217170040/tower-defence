@@ -62,6 +62,17 @@ namespace Frontline.Runtime
             Lattice = lattice;
         }
 
+        private TerrainHeightField(TerrainLattice lattice, Func<float, float, float> withDecks) : this(withDecks)
+        {
+            Lattice = lattice;
+        }
+
+        /// <summary>Kopru guvertesinin yuksekligi: altinda su var, birlik ustunde yurur.</summary>
+        public const float DeckHeight = 0.05f;
+
+        /// <summary>Harita ici nehir / gol yatagi.</summary>
+        public const float RiverBed = -0.55f;
+
         /// <summary>Bu alan her yerde h = 0 mi.</summary>
         public bool IsFlat => sampler == null;
 
@@ -107,12 +118,18 @@ namespace Frontline.Runtime
             var playable = new bool[grid.CellCount];
             var corridor = new bool[grid.CellCount];
             var reserved = new bool[grid.CellCount];
+            var water = new bool[grid.CellCount];
+            bool planned = GridWays.IsPlanned(grid), anyWater = false;
             int playableCount = 0;
             for (int c = 0; c < grid.CellCount; c++)
             {
                 CellKind kind = grid.Get(c);
                 reserved[c] = isReserved != null && isReserved(c);
-                playable[c] = kind != CellKind.Blocked || reserved[c];
+                // Planli haritada en alt satir koyun tarlalaridir: tepe degil, duz.
+                bool wet = kind == CellKind.Water || grid.IsBridge(c);
+                water[c] = wet;
+                anyWater |= wet;
+                playable[c] = kind != CellKind.Blocked || reserved[c] || (planned && grid.Y(c) < 2);
                 corridor[c] = kind == CellKind.Corridor && !reserved[c];
                 if (playable[c]) playableCount++;
             }
@@ -161,7 +178,19 @@ namespace Frontline.Runtime
                     TouchCells(grid, ux, vy, playable, corridor, reserved, ref corr, ref other, ref res);
 
                     int idx = j * cols + i;
-                    if (res > 0 && corr == 0)
+                    int wet = 0, dry = 0;
+                    if (anyWater) TouchWater(grid, ux, vy, water, ref wet, ref dry);
+                    bool outside = ux < -1e-4f || vy < -1e-4f || ux > w + 1e-4f || vy > h + 1e-4f;
+                    float lake = anyWater && !outside ? WetShare(grid, ux, vy, water) : 0f;
+                    if (lake > 0.02f || (wet > 0 && dry == 0))
+                    {
+                        // Kiyi cevredeki su PAYINDAN cikar: kose yuvarlanir, kare havuz olmaz.
+                        kinds[idx] = dry == 0 ? TerrainLattice.NodeKind.Wild : TerrainLattice.NodeKind.Strip;
+                        float wob = 0.05f * (float)(Math.Sin(ux * 2.3f + phase1) + Math.Sin(vy * 2.1f + ux * 0.9f + phase2));
+                        float low = outside ? RiverBed : RiverBed * Noise.Smooth(0.27f, 0.74f, lake + wob);
+                        heights[idx] = wet == 0 ? Math.Max(low, -0.14f) : low;
+                    }
+                    else if (res > 0 && corr == 0)
                     {
                         kinds[idx] = TerrainLattice.NodeKind.Reserved;
                         heights[idx] = 0f;
@@ -186,6 +215,10 @@ namespace Frontline.Runtime
                         kinds[idx] = TerrainLattice.NodeKind.Wild;
                         heights[idx] = WildHeight(ux, vy, w, h, px, py, seed, side, streamBase,
                                                   phase1, phase2, pondX, pondY, pondR);
+                        // Nehir haritanin disina da akar: iki yakasi alcak vadi.
+                        if (anyWater && outside) heights[idx] = Math.Min(heights[idx], RiverSide(grid, ux, vy, water));
+                        // Koyun guneyi: tarlalar duz devam eder.
+                        if (planned && vy < 0f) heights[idx] = heights[idx] * Noise.Smooth(1.5f, 7f, Math.Max(-vy, Math.Max(-ux, ux - w)));
                     }
                 }
             }
@@ -194,7 +227,58 @@ namespace Frontline.Runtime
                 space.Origin.x - SkirtSide * cs,
                 space.Origin.y - SkirtEnd * cs,
                 LatticeCells * cs, cols, rows, heights, kinds);
-            return new TerrainHeightField(lattice);
+            if (!anyWater) return new TerrainHeightField(lattice);
+            return new TerrainHeightField(lattice, (x, y) =>
+            {
+                int cell;
+                return space.WorldToCell(new UnityEngine.Vector2(x, y), out cell) && grid.IsBridge(cell)
+                    ? DeckHeight : lattice.Sample(x, y);
+            });
+        }
+
+        /// <summary>Dugume degen hucrelerin sulu / kuru sayisi; harita disinda kenar hucresi uzar.</summary>
+        private static void TouchWater(BattleGrid grid, float ux, float vy, bool[] water, ref int wet, ref int dry)
+        {
+            for (int k = 0; k < 4; k++)
+            {
+                int x = (int)Math.Floor(ux + ((k & 1) == 0 ? -0.01f : 0.01f));
+                int y = (int)Math.Floor(vy + (k < 2 ? -0.01f : 0.01f));
+                x = x < 0 ? 0 : x >= grid.Width ? grid.Width - 1 : x;
+                y = y < 0 ? 0 : y >= grid.Height ? grid.Height - 1 : y;
+                if (water[grid.Index(x, y)]) wet++; else dry++;
+            }
+        }
+
+        /// <summary>1,25 hucre yaricaptaki suyun payi (0-1).</summary>
+        private static float WetShare(BattleGrid grid, float ux, float vy, bool[] water)
+        {
+            int n = 0, all = 0;
+            for (int ring = 1; ring <= 2; ring++)
+                for (int k = 0; k < 12; k++)
+                {
+                    double a = k * Math.PI / 6 + ring * 0.26;
+                    int x = (int)Math.Floor(ux + Math.Cos(a) * 0.625 * ring), y = (int)Math.Floor(vy + Math.Sin(a) * 0.625 * ring);
+                    x = x < 0 ? 0 : x >= grid.Width ? grid.Width - 1 : x;
+                    y = y < 0 ? 0 : y >= grid.Height ? grid.Height - 1 : y;
+                    all++;
+                    if (water[grid.Index(x, y)]) n++;
+                }
+            return (float)n / all;
+        }
+
+        private static float RiverSide(BattleGrid grid, float ux, float vy, bool[] water)
+        {
+            float best = 9f;
+            int cx = Math.Min(grid.Width - 1, Math.Max(0, (int)Math.Floor(ux)));
+            int cy = Math.Min(grid.Height - 1, Math.Max(0, (int)Math.Floor(vy)));
+            bool side = ux < 0f || ux > grid.Width;
+            for (int k = 0; k < (side ? grid.Height : grid.Width); k++)
+            {
+                if (!water[side ? grid.Index(cx, k) : grid.Index(k, cy)]) continue;
+                float p = side ? vy : ux;
+                best = Math.Min(best, Math.Max(0f, Math.Max(k - p, p - k - 1)));
+            }
+            return best >= 9f ? 99f : -0.06f + 0.55f * best;
         }
 
         private static void TouchCells(BattleGrid grid, float ux, float vy,

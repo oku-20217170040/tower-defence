@@ -105,3 +105,10 @@ UpgradeLog*.htm
 # Asset kutuphanesi: Unity "Library/" kurali bunu da yutuyordu
 !/tools/blender/library/
 __pycache__/
+
+# Denge olceri: elle yazilmis proje dosyasi
+!tools/balance/Balance.csproj
+
+# Imza anahtari asla repoya girmez
+*.keystore
+*.jks

@@ -35,10 +35,10 @@ namespace Frontline.Core.UI
             return Short(value / 1000000f) + "M";
         }
 
-        /// <summary>"Dalga 3/15". Hazirlik aninda (dalga 0) "Hazirlan".</summary>
+        /// <summary>"Dalga 3/15". Hazirlik aninda (dalga 0) "Hazırlan".</summary>
         public static string Wave(int current, int total)
         {
-            if (current <= 0) return "Hazirlan";
+            if (current <= 0) return "Hazırlan";
             if (total <= 0) return "Dalga " + current;
             if (current > total) current = total;
             return "Dalga " + current + "/" + total;
@@ -100,11 +100,11 @@ namespace Frontline.Core.UI
             switch (kind)
             {
                 // 11 Kasim 2026: adlar MEKANIGE gore (kod adlari eski kaldi).
-                case TowerKind.Ambush: return "Makineli Tufek";
-                case TowerKind.Battery: return "Topcu";
-                case TowerKind.Beam: return "Keskin Nisanci";
-                case TowerKind.Minefield: return "Zaman Bozulmasi";
-                case TowerKind.Decoy: return "Radar";
+                case TowerKind.Ambush: return "Ok Kulesi";
+                case TowerKind.Battery: return "Mancınık";
+                case TowerKind.Beam: return "Güneş Aynası";
+                case TowerKind.Minefield: return "Dumanlık";
+                case TowerKind.Decoy: return "Çan Kulesi";
             }
 
             return kind.ToString();
@@ -115,11 +115,11 @@ namespace Frontline.Core.UI
         {
             switch (kind)
             {
-                case TowerKind.Ambush: return "Mak. Tufek";
-                case TowerKind.Battery: return "Topcu";
-                case TowerKind.Beam: return "Nisanci";
-                case TowerKind.Minefield: return "Zaman";
-                case TowerKind.Decoy: return "Radar";
+                case TowerKind.Ambush: return "Ok";
+                case TowerKind.Battery: return "Mancınık";
+                case TowerKind.Beam: return "Ayna";
+                case TowerKind.Minefield: return "Duman";
+                case TowerKind.Decoy: return "Çan";
             }
 
             return kind.ToString();

@@ -14,7 +14,7 @@ Material:
   m_ValidKeywords: []
   m_InvalidKeywords: []
   m_LightmapFlags: 4
-  m_EnableInstancingVariants: 0
+  m_EnableInstancingVariants: 1
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: -1
   stringTagMap: {}
@@ -23,6 +23,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _PathTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _ReconTex:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
@@ -32,6 +36,11 @@ Material:
     m_Colors:
     - _BandEdges: {r: 0.3, g: 0.62, b: 0.93, a: 0}
     - _BandLevels: {r: 0.5, g: 0.74, b: 1, a: 1.22}
+    - _PathDirt: {r: 0.8, g: 0.65, b: 0.43999997, a: 1}
+    - _PathEdge: {r: 0.56, g: 0.41999996, b: 0.26999995, a: 1}
+    - _PathGrass: {r: 0.62, g: 0.7, b: 0.36999997, a: 1}
+    - _PathRect: {r: 0, g: 0, b: 0, a: 0}
+    - _PathRut: {r: 0.68, g: 0.53, b: 0.34999996, a: 1}
     - _ReconRect: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

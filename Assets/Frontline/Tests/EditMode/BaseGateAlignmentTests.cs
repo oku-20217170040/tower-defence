@@ -117,11 +117,11 @@ namespace Frontline.Tests
             GameObject ground = Load("home_ground");
             Bounds b = BoundsOf(ground);
 
-            // Zemin katmani (halka yol + kapi rampasi) yolun elipsini tasimali.
+            // Tabak YOK: avlu topragini arazi boyar (PathMask). Model yalniz yol
+            // taslari ve bahceler; yolun iki yanina yayilmali, yukseltisi olmamali.
             Assert.GreaterOrEqual(b.max.x, BaseGateGeometry.RoadX);
             Assert.LessOrEqual(b.min.x, -BaseGateGeometry.RoadX);
-            Assert.GreaterOrEqual(b.max.y, BaseGateGeometry.RoadY * 0.9f);
-            Assert.LessOrEqual(b.min.y, -BaseGateGeometry.RoadY * 0.9f);
+            Assert.Less(b.size.z, 0.8f);
         }
     }
 }

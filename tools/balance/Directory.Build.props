@@ -1,0 +1,4 @@
+<Project><PropertyGroup>
+  <BaseIntermediateOutputPath>$([System.IO.Path]::GetTempPath())fl_balance\obj\</BaseIntermediateOutputPath>
+  <BaseOutputPath>$([System.IO.Path]::GetTempPath())fl_balance\bin\</BaseOutputPath>
+</PropertyGroup></Project>

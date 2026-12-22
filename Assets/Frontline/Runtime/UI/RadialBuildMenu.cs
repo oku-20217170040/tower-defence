@@ -35,7 +35,7 @@ namespace Frontline.Runtime.UI
         private const float ArcStartDegrees = 174f;
         private const float ArcStepDegrees = 42f;
         private const float CardWidth = 980f;
-        private const float CardHeight = 500f;
+        private const float CardHeight = 530f;
         private const float ConfirmHeight = 124f; // 45dp+ ; kart dugmesi
 
         private static readonly TowerKind[] Order =
@@ -44,10 +44,10 @@ namespace Frontline.Runtime.UI
             TowerKind.Minefield, TowerKind.Beam
         };
 
-        private static readonly Color Gold = new Color(0.95f, 0.85f, 0.45f);
-        private static readonly Color Red = new Color(0.9f, 0.45f, 0.4f);
-        private static readonly Color SlotNormal = new Color(0.16f, 0.18f, 0.2f, 0.96f);
-        private static readonly Color SlotSelected = new Color(0.32f, 0.5f, 0.34f, 1f);
+        private static readonly Color Gold = UiKit.Rgb(0xffd257);
+        private static readonly Color Red = UiKit.Rgb(0xff9a80);
+        private static readonly Color SlotNormal = UiKit.Wood;
+        private static readonly Color SlotSelected = UiKit.Green;
 
         private Canvas canvas;
         private RectTransform root;
@@ -94,6 +94,7 @@ namespace Frontline.Runtime.UI
             if (meta == null) meta = FindFirstObjectByType<MetaProgressRunner>();
             if (targetCamera == null) targetCamera = Camera.main;
 
+            level = LevelSelection.Current();
             Build();
             BuildPreviewRing();
         }
@@ -114,24 +115,9 @@ namespace Frontline.Runtime.UI
 
         private void Build()
         {
-            var canvasGo = new GameObject("RadialBuildMenu_Canvas", typeof(RectTransform),
-                typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            canvasGo.transform.SetParent(transform, false);
-
-            canvas = canvasGo.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            // RunScreen'in (100) UZERINDE dursun: menu her seyin ustune
-            // acilmali, alt bar dahil.
-            canvas.sortingOrder = 150;
-
-            var scaler = canvasGo.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080f, 2340f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 1f;
-
-            root = UiKit.Container("Root", canvasGo.transform);
-            UiKit.Stretch(root);
+            // Kok TUM ekrandir (guvenli alan degil): konumlar ekran pikselinden cevrilir.
+            RectTransform safe = UiKit.Screen("RadialBuildMenu_Canvas", transform, 150, out canvas);
+            root = UiKit.Container("Root", canvas.transform);
 
             // GORUNMEZ dokunma yakalayici: BOSLUGA dokununca iptal eder.
             // Sahne KARARTILMAZ (2 Eylul geri bildirimi: "oyunun parcasi gibi").
@@ -152,7 +138,7 @@ namespace Frontline.Runtime.UI
 
                 // Kulenin gercek gorseli ArtLibrary'den; yoksa renkli daire.
                 var chipGo = UiKit.Container("Suret", slot.transform);
-                UiKit.SetAnchors(chipGo, 0.14f, 0.38f, 0.86f, 0.96f);
+                UiKit.SetAnchors(chipGo, 0.1f, 0.4f, 0.9f, 1.12f);
                 var chip = chipGo.gameObject.AddComponent<Image>();
                 chip.raycastTarget = false;
                 chip.preserveAspect = true;
@@ -160,14 +146,14 @@ namespace Frontline.Runtime.UI
                 slotHasRealSprite[i] = ApplyTowerSprite(chip, kind);
 
                 var nameHolder = UiKit.Container("Ad", slot.transform);
-                UiKit.SetAnchors(nameHolder, 0f, 0.2f, 1f, 0.4f);
-                var nameText = UiKit.Label("Metin", nameHolder, 26, TextAnchor.MiddleCenter,
-                    new Color(0.92f, 0.93f, 0.9f));
+                UiKit.SetAnchors(nameHolder, 0f, 0.26f, 1f, 0.44f);
+                var nameText = UiKit.Label("Metin", nameHolder, 30, TextAnchor.MiddleCenter,
+                    UiKit.Cream);
                 nameText.text = HudFormat.TowerShortName(kind);
 
                 var priceHolder = UiKit.Container("Fiyat", slot.transform);
-                UiKit.SetAnchors(priceHolder, 0f, 0.0f, 1f, 0.22f);
-                slotPrices[i] = UiKit.Label("Metin", priceHolder, 28, TextAnchor.MiddleCenter, Gold);
+                UiKit.SetAnchors(priceHolder, 0f, 0.07f, 1f, 0.27f);
+                slotPrices[i] = UiKit.Label("Metin", priceHolder, 36, TextAnchor.MiddleCenter, Gold);
 
                 slot.onClick.AddListener(delegate { OnSlotClicked(index); });
             }
@@ -177,28 +163,28 @@ namespace Frontline.Runtime.UI
 
         private void BuildCard()
         {
-            card = UiKit.Panel("Kart", root, new Color(0.1f, 0.12f, 0.13f, 0.95f));
+            card = UiKit.Card("Kart", root, UiKit.Paper);
             card.sizeDelta = new Vector2(CardWidth, CardHeight);
 
-            cardTitle = CardLabel("Ad", 0f, 18f, 620f, 70f, 44, TextAnchor.MiddleLeft, Color.white);
-            cardPrice = CardLabel("Fiyat", 640f, 18f, 320f, 70f, 44, TextAnchor.MiddleRight, Gold);
+            cardTitle = CardLabel("Ad", 0f, 18f, 620f, 70f, 50, TextAnchor.MiddleLeft, UiKit.Brick);
+            cardPrice = CardLabel("Fiyat", 640f, 18f, 320f, 70f, 50, TextAnchor.MiddleRight, UiKit.Ink);
 
-            cardBlurb = CardLabel("Aciklama", 0f, 92f, CardWidth, 70f, 30, TextAnchor.MiddleLeft,
-                new Color(0.82f, 0.85f, 0.82f));
+            cardBlurb = CardLabel("Aciklama", 0f, 92f, CardWidth, 70f, 36, TextAnchor.MiddleLeft,
+                UiKit.Ink);
             cardBlurb.horizontalOverflow = HorizontalWrapMode.Wrap;
 
             for (int i = 0; i < 3; i++)
             {
                 float y = 176f + i * 60f;
-                barLabels[i] = CardLabel("EtiketBar" + i, 0f, y, 230f, 48f, 30, TextAnchor.MiddleLeft,
-                    new Color(0.8f, 0.83f, 0.8f));
+                barLabels[i] = CardLabel("EtiketBar" + i, 0f, y, 230f, 48f, 34, TextAnchor.MiddleLeft,
+                    UiKit.Rgb(0x7a5a3a));
 
-                var track = UiKit.Panel("Cubuk" + i, card, new Color(0.25f, 0.28f, 0.3f, 1f));
+                var track = UiKit.Panel("Cubuk" + i, card, UiKit.Rgb(0xd6bd8b));
                 track.GetComponent<Image>().raycastTarget = false;
-                SetTopLeft(track, 250f, y + 10f, CardWidth - 270f, 28f);
+                SetTopLeft(track, 270f, y + 10f, CardWidth - 310f, 28f);
                 barRows[i] = track;
 
-                var fill = UiKit.Panel("Dolgu", track, new Color(0.55f, 0.82f, 0.45f, 1f));
+                var fill = UiKit.Panel("Dolgu", track, UiKit.Green);
                 fill.GetComponent<Image>().raycastTarget = false;
                 fill.anchorMin = new Vector2(0f, 0f);
                 fill.anchorMax = new Vector2(1f, 1f);
@@ -208,10 +194,10 @@ namespace Frontline.Runtime.UI
                 barFills[i] = fill;
             }
 
-            confirmButton = UiKit.Button("Kur", card, new Color(0.25f, 0.55f, 0.3f, 1f));
+            confirmButton = UiKit.Button("Kur", card, UiKit.Green);
             confirmImage = confirmButton.GetComponent<Image>();
-            SetTopLeft(confirmButton.GetComponent<RectTransform>(), 0f, CardHeight - ConfirmHeight - 14f,
-                       CardWidth, ConfirmHeight);
+            SetTopLeft(confirmButton.GetComponent<RectTransform>(), 28f, CardHeight - ConfirmHeight - 26f,
+                       CardWidth - 56f, ConfirmHeight);
             confirmLabel = UiKit.Label("Metin", confirmButton.transform, 46, TextAnchor.MiddleCenter,
                 new Color(0.97f, 0.97f, 0.93f));
             confirmButton.onClick.AddListener(BuildSelected);
@@ -223,7 +209,7 @@ namespace Frontline.Runtime.UI
                                TextAnchor anchor, Color color)
         {
             var holder = UiKit.Container(name, card);
-            SetTopLeft(holder, x + 20f, y, w - 40f, h);
+            SetTopLeft(holder, x + 40f, y, w - 80f, h);
             return UiKit.Label("Metin", holder, size, anchor, color);
         }
 
@@ -240,6 +226,7 @@ namespace Frontline.Runtime.UI
         public void Open(int cell)
         {
             if (placer == null || placer.world == null || targetCamera == null) return;
+            if (!placer.CanBuild(cell)) return;
 
             targetCell = cell;
             IsOpen = true;
@@ -309,8 +296,11 @@ namespace Frontline.Runtime.UI
             rect.sizeDelta = new Vector2(diameter, diameter);
         }
 
+        private LevelDefinition level;
+
         private bool IsUnlocked(TowerKind kind)
         {
+            if (!Campaign.IsTowerOpen(level, kind)) return false;
             return meta == null || meta.State == null || meta.State.IsUnlocked(kind);
         }
 
@@ -329,7 +319,7 @@ namespace Frontline.Runtime.UI
                 bool affordable = IsAffordable(kind);
                 int cost = economy != null ? economy.CostFor(kind) : 0;
 
-                slotPrices[i].text = unlocked ? HudFormat.Price(cost, affordable) : "Kilitli";
+                slotPrices[i].text = unlocked ? HudFormat.Price(cost) : "Kilitli";
                 slotPrices[i].color = affordable ? Gold : Red;
 
                 float alpha = affordable ? 1f : 0.4f;
@@ -342,7 +332,7 @@ namespace Frontline.Runtime.UI
 
                 bool selected = i == SelectedIndex;
                 Color bg = selected ? SlotSelected : SlotNormal;
-                bg.a = affordable || selected ? bg.a : 0.55f;
+                bg.a = 1f;
                 slotBackgrounds[i].color = bg;
                 slotButtons[i].transform.localScale = selected ? Vector3.one * 1.12f : Vector3.one;
 
@@ -369,7 +359,7 @@ namespace Frontline.Runtime.UI
             card.gameObject.SetActive(true);
             cardTitle.text = info.Name;
             cardPrice.text = HudFormat.Price(cost);
-            cardPrice.color = affordable ? Gold : Red;
+            cardPrice.color = affordable ? UiKit.Ink : UiKit.Brick;
             cardBlurb.text = info.Blurb;
 
             for (int i = 0; i < 3; i++)
@@ -387,7 +377,7 @@ namespace Frontline.Runtime.UI
 
             confirmButton.interactable = affordable;
             confirmLabel.text = affordable ? "KUR" : "ALTIN YETMIYOR";
-            Color cc = affordable ? new Color(0.25f, 0.55f, 0.3f, 1f) : new Color(0.35f, 0.3f, 0.3f, 0.8f);
+            Color cc = affordable ? UiKit.Green : UiKit.Dim;
             confirmImage.color = cc;
         }
 
@@ -433,6 +423,13 @@ namespace Frontline.Runtime.UI
         /// </summary>
         private static bool ApplyTowerSprite(Image chip, TowerKind kind)
         {
+            Sprite icon = UiKit.TowerIcon(kind);
+            if (icon != null)
+            {
+                chip.sprite = icon;
+                return true;
+            }
+
             ArtLibrary art = ArtLibrary.Instance;
             ArtLibrary.TowerArt entry;
 
@@ -460,6 +457,7 @@ namespace Frontline.Runtime.UI
 
             if (!IsUnlocked(kind)) return;
             if (!economy.CanAfford(kind)) return;
+            if (!placer.CanBuild(targetCell)) { Close(); return; }
 
             int cost = economy.CostFor(kind);
             if (!economy.TryBuy(kind)) return;

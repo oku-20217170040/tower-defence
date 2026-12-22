@@ -2,7 +2,7 @@
 spec 2026-12-10 2.4 kontrol kurallarini dener (ihlalde hata).
 
 Calistir:  python tools/blender/library/palette_tex.py
-Cikti:     tools/blender/out3d_v2/palette.png, palette_snow.png  (+ ayni dosyalar out3d/ altina)
+Cikti:     tools/blender/out3d_v3/palette.png, palette_snow.png
 Unity: Point filter, sRGB, mip yok, wrap Clamp. u = (i + 0.5) / 64.
 """
 import colorsys
@@ -14,7 +14,7 @@ import palette_data as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BLENDER = os.path.dirname(HERE)
-OUTS = [os.path.join(BLENDER, "out3d_v2"), os.path.join(BLENDER, "out3d")]
+OUTS = [os.path.join(BLENDER, "out3d_v3")]
 
 
 def _rgb(h):
@@ -85,6 +85,6 @@ if __name__ == "__main__":
     if errs:
         raise SystemExit("PALET KONTROL HATASI: " + "; ".join(errs))
     print("palet kontrolleri OK")
-    for n, o in (("palette.png", {}), ("palette_snow.png", pd.SNOW)):
+    for n, o in (("palette.png", {}), ("palette_snow.png", pd.SNOW), ("palette_autumn.png", pd.AUTUMN)):
         for p in write(n, o):
             print(p, os.path.getsize(p), "bytes")

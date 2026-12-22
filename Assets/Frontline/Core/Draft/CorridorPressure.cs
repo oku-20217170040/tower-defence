@@ -35,6 +35,18 @@ namespace Frontline.Core
                 if (corridorStart < 0) corridorStart = 0;
 
                 float sum = 0f;
+                if (template.Winding > 0)
+                {
+                    // Kivrilan patika kendi bandinda dolanir: bant = iki ev konumunun ortasi.
+                    int half = gapSize / 2;
+                    int from = c == 0 ? 0 : corridorStart - gapSize + half;
+                    int to = c == template.CorridorCount - 1 ? grid.Width : corridorStart + template.CorridorWidth + half;
+                    for (int x = from; x < to && x < grid.Width; x++)
+                        for (int y = 0; y < grid.Height; y++) sum += recon.Get(grid.Index(x, y));
+                    shares[c] = sum;
+                    total += sum;
+                    continue;
+                }
                 for (int w = 0; w < template.CorridorWidth; w++)
                 {
                     int x = corridorStart + w;

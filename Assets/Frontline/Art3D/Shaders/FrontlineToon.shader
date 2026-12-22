@@ -58,7 +58,9 @@ Shader "Frontline/Toon"
             float wing = step(2.5, id) * step(id, 3.5);
             float arm  = step(3.5, id) * step(id, 4.5);
             float flag = step(4.5, id) * step(id, 5.5);   // 5 = bayrak
-            float tent = step(5.5, id);                  // 6 = cadir (ruzgar)
+            float tent = step(5.5, id) * step(id, 6.5);  // 6 = duman / cadir (ruzgar)
+            float bugA = step(6.5, id) * step(id, 7.5);  // 7-8 = bocek bacagi (ucayak)
+            float bugB = step(7.5, id);
             float zh = -uv1.y;
 
             float2 fwd = -normalize(float2(unity_ObjectToWorld._m01, unity_ObjectToWorld._m11) + float2(1e-5, 0));
@@ -85,6 +87,12 @@ Shader "Frontline/Toon"
             // Bayrak: dalgalanma; cadir: yukseklikle artan hafif ruzgar salinimi.
             float h = saturate(-(p.z) - uv1.y);
             r.y += flag * sin(_Time.y * 5.0 + (p.x + p.y) * 6.0 + origin.x) * 0.03;
+            // Bocek bacagi: kok sabit, ayak one-arkaya suruklenir ve one giderken kalkar.
+            float cg = cos(dot(origin, fwd) * _Walk.x);
+            float bug = bugA - bugB;
+            float reach = saturate(1.0 + p.z / max(uv1.y, 0.05));
+            r.y -= bug * sg * reach * 0.075;
+            r.z -= (bugA + bugB) * saturate(bug * cg) * reach * 0.07;
             r.x += tent * sin(_Time.y * 1.6 + p.y * 3.0 + origin.x * 0.7) * 0.04 * h;
             return r;
         }

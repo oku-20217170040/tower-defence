@@ -12,8 +12,8 @@ namespace Frontline.Runtime.UI
     public sealed class FirstHint : MonoBehaviour
     {
         public const float TotalSeconds = 30f;
-        public const string BuildText = "Bir bosluga dokun, kule kur";
-        public const string UpgradeText = "Kuleye dokun: yukselt ya da sat";
+        public const string BuildText = "Çimene dokun, kule kur";
+        public const string UpgradeText = "Kuleye dokun: yükselt ya da sat";
 
         private Battlefield world;
         private Text label;
@@ -41,16 +41,16 @@ namespace Frontline.Runtime.UI
 
         private void Build(RectTransform rect)
         {
-            UiKit.SetAnchors(rect, 0.06f, 0.335f, 0.94f, 0.395f);
+            UiKit.SetAnchors(rect, 0.12f, 0.125f, 0.88f, 0.175f);
             born = Time.unscaledTime;
             world = FindFirstObjectByType<Battlefield>();
 
-            var bg = UiKit.Panel("Zemin", rect, new Color(0.05f, 0.06f, 0.05f, 0.78f));
+            var bg = UiKit.Card("Zemin", rect, UiKit.Paper);
             UiKit.Stretch(bg);
             bg.GetComponent<Image>().raycastTarget = false;
             pill = bg.gameObject;
 
-            label = UiKit.Label("Metin", rect, 44, TextAnchor.MiddleCenter, new Color(0.97f, 0.93f, 0.72f));
+            label = UiKit.Label("Metin", rect, 44, TextAnchor.MiddleCenter, UiKit.Ink);
         }
 
         private void Update()

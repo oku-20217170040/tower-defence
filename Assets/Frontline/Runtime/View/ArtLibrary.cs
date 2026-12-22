@@ -11,8 +11,11 @@ namespace Frontline.Runtime
     /// </summary>
     public enum SceneryTheme
     {
+        // Core LevelTheme ile AYNI sira.
         Default = 0,
-        Snow = 1
+        Snow = 1,
+        Autumn = 2,
+        Night = 3
     }
 
     /// <summary>
@@ -198,6 +201,33 @@ namespace Frontline.Runtime
         public GameObject[] flowerPrefabs;
         public GameObject[] grassPrefabs;
         public GameObject[] cliffPrefabs;
+
+        [Tooltip("Gecilemez hucredeki koy esyasi (kuyu, kagni, korkuluk, ambar, cesme). Bos ise dag cizilir.")]
+        public GameObject[] obstaclePrefabs;
+
+        [Tooltip("Yel degirmeni kanatlari; kalenin MillHub noktasina takilir ve doner.")]
+        public GameObject baseSailsPrefab;
+
+        [Header("Koy cevresi (Aralik 2026 ikinci tur)")]
+        [Tooltip("Tarlalar: koyun iki yanini ve guneyini doldurur.")]
+        public GameObject[] farmPrefabs;
+        [Tooltip("Bocek yuvasi: her girise bir tane.")]
+        public GameObject nestPrefab;
+        [Tooltip("2x2 hucrelik tahta kopru (yol Y boyunca).")]
+        public GameObject bridgePrefab;
+        [Tooltip("Parcacik malzemesi (Frontline/Particle): patlama, hava olaylari.")]
+        public Material particleMaterial;
+        [Tooltip("Mevsim paletleri: yalnizca doga ve us modellerine uygulanir.")]
+        public Material snowToon;
+        public Material autumnToon;
+
+        /// <summary>Modelin malzemesini aktif mevsimin paletiyle degistirir.</summary>
+        public void ApplyTheme(GameObject model)
+        {
+            Material m = theme == SceneryTheme.Snow ? snowToon : theme == SceneryTheme.Autumn ? autumnToon : null;
+            if (m == null || model == null) return;
+            foreach (MeshRenderer r in model.GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterial = m;
+        }
 
         [Header("Harita temasi")]
         [Tooltip("Aktif harita temasi. Default = mevcut davranis (degismedi). " +

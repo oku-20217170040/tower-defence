@@ -36,7 +36,7 @@ namespace Frontline.Runtime
         [Tooltip("Ilk dalga baslamadan once verilen hazirlik suresi. Oyuncu " +
                  "haritayi okuyup ilk kulelerini kurabilmeli; run bir kosuya " +
                  "degil bir kurulusa baslamali.")]
-        public float openingDelay = 8f;
+        public float openingDelay = 20f;
 
         [Tooltip("Ilk kac dalga genis araliklarla gelsin. Erken oyunda oyuncunun " +
                  "kurdugu her kule sistemin donmesi icin kritik; bu donemde " +
@@ -81,6 +81,7 @@ namespace Frontline.Runtime
             if (draft == null) draft = FindFirstObjectByType<DraftView>();
 
             ApplySelectedLevelIfAny();
+            if (GetComponent<NatureView>() == null) gameObject.AddComponent<NatureView>();
         }
 
         /// <summary>
@@ -92,13 +93,11 @@ namespace Frontline.Runtime
         /// </summary>
         private void ApplySelectedLevelIfAny()
         {
-            string name = LevelSelection.SelectedLevelName;
-            if (string.IsNullOrEmpty(name)) return;
-
-            var catalog = LevelStore.Load();
-            var level = catalog.Find(name);
+            var level = LevelSelection.Current();
             if (level == null) return;
 
+            endless = level.Name == Frontline.Core.Campaign.EndlessName;
+            boss = level.Boss;
             totalWaves = level.TotalWaves;
             baseUnitsPerWave = level.BaseUnitsPerWave;
             unitsAddedPerWave = level.UnitsAddedPerWave;
@@ -129,10 +128,45 @@ namespace Frontline.Runtime
         }
 
         /// <summary>Bu dalgadaki birlik sayisi.</summary>
+        private bool endless;
+        private Frontline.Core.UnitType boss = Frontline.Core.UnitType.Infantry;
+
+        public bool Endless { get { return endless; } }
+
+        private static readonly Frontline.Core.UnitType[] EndlessBosses =
+        {
+            Frontline.Core.UnitType.Soldier, Frontline.Core.UnitType.Brood, Frontline.Core.UnitType.Blind, Frontline.Core.UnitType.Queen
+        };
+
+        /// <summary>Bu dalganin devi; Infantry = dev yok. Sonsuzda her onuncu dalga.</summary>
+        public Frontline.Core.UnitType BossFor(int wave)
+        {
+            if (endless) return wave > 0 && wave % 10 == 0 ? EndlessBosses[(wave / 10 - 1) % EndlessBosses.Length] : Frontline.Core.UnitType.Infantry;
+            return wave == totalWaves ? boss : Frontline.Core.UnitType.Infantry;
+        }
+
         public int CountForWave(int wave)
         {
             int index = wave < 1 ? 0 : wave - 1;
-            return Mathf.RoundToInt(baseUnitsPerWave + unitsAddedPerWave * index);
+            return Mathf.RoundToInt(baseUnitsPerWave + unitsAddedPerWave * index)
+                 + (BossFor(wave) != Frontline.Core.UnitType.Infantry ? 1 : 0);
+        }
+
+        /// <summary>Sonraki dalgaya kalan sure; dalga surerken 0.</summary>
+        public float WaitLeft { get; private set; }
+
+        /// <summary>Oyuncu hazir: beklemeyi atla, dalgayi hemen baslat.</summary>
+        public void CallWaveNow() { WaitLeft = 0f; }
+
+        private IEnumerator Countdown(float seconds)
+        {
+            WaitLeft = seconds;
+            while (WaitLeft > 0f && State == RunState.Running)
+            {
+                yield return null;
+                WaitLeft -= Time.deltaTime;
+            }
+            WaitLeft = 0f;
         }
 
         private IEnumerator RunWaves()
@@ -140,9 +174,10 @@ namespace Frontline.Runtime
             while (world == null || world.Grid == null)
                 yield return null;
 
+            world.PrepareWave(1, totalWaves);
             // Ilk dalgadan once hazirlik suresi.
             if (openingDelay > 0f)
-                yield return new WaitForSeconds(openingDelay);
+                yield return Countdown(openingDelay);
 
             while (State == RunState.Running && CurrentWave < totalWaves)
             {
@@ -156,12 +191,13 @@ namespace Frontline.Runtime
 
                 yield return spawner.SpawnWave(
                     CountForWave(CurrentWave),
-                    HpForWave(CurrentWave));
+                    HpForWave(CurrentWave), BossFor(CurrentWave));
 
                 while (spawner.AliveCount > 0 && State == RunState.Running)
                     yield return null;
 
                 if (State != RunState.Running) break;
+                world.ReopenRoads();     // hava acildi
 
                 // Draft, iz sonmeden ONCE acilir: sunulan secenekler ordunin
                 // o dalgada ogrendigi seye gore tartilir (spec 2.2).
@@ -177,7 +213,8 @@ namespace Frontline.Runtime
                 // Dalga sonunda kullanilmayan izler unutulur.
                 world.Recon.Decay();
 
-                yield return new WaitForSeconds(DelayAfterWave(CurrentWave));
+                if (CurrentWave < totalWaves) world.PrepareWave(CurrentWave + 1, totalWaves);
+                if (CurrentWave < totalWaves) yield return Countdown(DelayAfterWave(CurrentWave));
             }
 
             if (State == RunState.Running)

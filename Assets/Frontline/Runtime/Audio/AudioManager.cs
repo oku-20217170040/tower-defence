@@ -50,6 +50,9 @@ namespace Frontline.Runtime.Audio
             }
         }
 
+        private readonly System.Collections.Generic.Dictionary<string, float> lastPlayed =
+            new System.Collections.Generic.Dictionary<string, float>();
+
         private AudioSource sfxSource;
         private AudioSource musicSource;
 
@@ -102,6 +105,10 @@ namespace Frontline.Runtime.Audio
         public void PlaySfx(string clipName)
         {
             if (!SfxOn || string.IsNullOrEmpty(clipName)) return;
+            // Ayni ses ayni anda onlarca kez calmasin (kalabalik dalgada carpinti yapar).
+            float last;
+            if (lastPlayed.TryGetValue(clipName, out last) && Time.unscaledTime - last < 0.06f) return;
+            lastPlayed[clipName] = Time.unscaledTime;
             var clip = Resources.Load<AudioClip>(ResourceFolder + clipName);
             if (clip == null) return;
             sfxSource.PlayOneShot(clip);

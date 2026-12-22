@@ -150,10 +150,10 @@ namespace Frontline.Runtime
 
         private float WorldRange
         {
-            get { return EffectiveRange * world.Space.CellSize; }
+            get { return EffectiveRange * world.Nature.TowerRange * world.Space.CellSize; }
         }
 
-        private float RateScale { get { return 1f + FireRateBonus; } }
+        private float RateScale { get { return (1f + FireRateBonus) * world.Nature.TowerRate; } }
 
         /// <summary>
         /// Kuleyi turune gore kurar. damageMul / rangeMul draft odullerinden
@@ -363,12 +363,8 @@ namespace Frontline.Runtime
             AudioManager.Instance.PlaySfx(AudioManager.Explosion);
             ScreenShake.Kick(ScreenShake.ExplosionKick);
 
-            if (impactPrefab != null)
-                View3D.SpawnFx(impactPrefab, View3D.Up(center, 0.25f),
-                               Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)),
-                               radius * 1.5f, 0.35f, FxProp.Mode.PuffAndShrink);
-            else
-                FxBurst.Impact(impactSprite, center, radius * 2f, Color.white, 0.22f);
+            if (impactPrefab != null) Blast.Boulder(center, radius, burnDps > 0f);
+            else FxBurst.Impact(impactSprite, center, radius * 2f, Color.white, 0.22f);
 
             if (burnDps > 0f && burnSeconds > 0f)
                 BurnZone.Spawn(world, center, radius * BurnRadiusShare, burnDps, burnSeconds, impactSprite);
@@ -483,7 +479,7 @@ namespace Frontline.Runtime
             {
                 UnitHealth health = picked[i];
                 bool pierced = pierceBonus > 0f && health == toughest;
-                float damage = beamShotDamage * (pierced ? 1f + pierceBonus : 1f);
+                float damage = beamShotDamage * world.Nature.BeamDamage * (pierced ? 1f + pierceBonus : 1f);
 
                 SpawnImpactOn(health.transform,
                               fx.impactScale * cell * (pierced ? 1.7f : 1f),
@@ -534,8 +530,7 @@ namespace Frontline.Runtime
             {
                 tracerTimer += tracerInterval > 0f ? tracerInterval : 0.2f;
                 PlayFireFx();
-                FxBurst.Impact(impactSprite, cellWorld,
-                               fx.impactScale * world.Space.CellSize, tracerColor, tracerSeconds);
+                Blast.Chips(View3D.Up(cellWorld, 0.4f), world.Scenery.KindAt(manualTargetCell));
             }
 
             if (destroyed) ClearManualTarget();
@@ -600,9 +595,7 @@ namespace Frontline.Runtime
         {
             if (impactPrefab != null && target != null)
             {
-                View3D.SpawnFx(impactPrefab, View3D.Up(target.position, 0.3f),
-                               Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)),
-                               Mathf.Max(0.3f, size * 1.6f), 0.22f, FxProp.Mode.PuffAndShrink);
+                Blast.Sun(View3D.Up(target.position, 0.3f), size);
                 return;
             }
 

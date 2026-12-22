@@ -103,6 +103,85 @@ namespace Frontline.Core
         }
 
         /// <summary>
+        /// Kivrilan haritanin denetimi (sutun bazli denetim burada gecersiz):
+        /// her giristen usse yol, satirlarin cogunda tam patika sayisi, en az
+        /// <see cref="MinimumJunctions"/> ara gecit hucresi, yeterli serit.
+        /// Maliyet farki: patikalarin yanal kayma sayilari arasindaki fark.
+        /// </summary>
+        public MapValidationResult Validate(BattleGrid grid, float maxCostGap, MapTemplate template)
+        {
+            if (Blueprints.Has(template.Blueprint)) return ValidateBlueprint(grid);
+            if (template.Winding <= 0) return Validate(grid, maxCostGap);
+
+            var result = new MapValidationResult { FaidecoyReason = string.Empty, CorridorCount = template.CorridorCount };
+            int n = template.CorridorCount, cw = template.CorridorWidth;
+            if (n < MinimumCorridors) { result.FaidecoyReason = "Yetersiz patika sayisi: " + n; return result; }
+
+            // Usten ulasilabilirlik.
+            var seen = new bool[grid.CellCount];
+            var queue = new Queue<int>();
+            int start = grid.Index(grid.Width / 2, 0);
+            if (!grid.IsWalkable(start)) { result.FaidecoyReason = "Us hucresi patikada degil."; return result; }
+            seen[start] = true;
+            queue.Enqueue(start);
+            var buffer = new int[4];
+            while (queue.Count > 0)
+            {
+                int cell = queue.Dequeue();
+                int k = grid.GetNeighbors(cell, buffer);
+                for (int i = 0; i < k; i++)
+                    if (!seen[buffer[i]] && grid.IsWalkable(buffer[i])) { seen[buffer[i]] = true; queue.Enqueue(buffer[i]); }
+            }
+
+            int strips = 0;
+            for (int i = 0; i < grid.CellCount; i++)
+            {
+                if (grid.IsWalkable(i) && !seen[i]) { result.FaidecoyReason = "Kopuk patika hucresi: " + i; return result; }
+                if (grid.Get(i) == CellKind.BuildStrip) strips++;
+            }
+
+            var shifts = new int[n];
+            var previous = new int[n];
+            for (int c = 0; c < n; c++) previous[c] = -1;
+            int clean = 0, junctions = 0;
+            for (int y = 1; y < grid.Height - 1; y++)
+            {
+                var runs = new List<CorridorSpan>();
+                for (int x = 0; x < grid.Width; x++)
+                {
+                    if (!grid.IsWalkable(grid.Index(x, y))) continue;
+                    int s = x;
+                    while (x + 1 < grid.Width && grid.IsWalkable(grid.Index(x + 1, y))) x++;
+                    runs.Add(new CorridorSpan { StartX = s, EndX = x });
+                }
+                if (runs.Count != n)
+                {
+                    int cells = 0;
+                    foreach (CorridorSpan r in runs) cells += r.EndX - r.StartX + 1;
+                    junctions += System.Math.Max(0, cells - n * cw);
+                    continue;
+                }
+                clean++;
+                for (int c = 0; c < n; c++)
+                {
+                    if (previous[c] >= 0 && previous[c] != runs[c].StartX) shifts[c]++;
+                    previous[c] = runs[c].StartX;
+                }
+            }
+
+            result.JunctionCount = junctions;
+            System.Array.Sort(shifts);
+            result.CostGap = shifts[1] - shifts[0];
+
+            if (clean < grid.Height / 3) result.FaidecoyReason = "Patikalar birbirine karisti.";
+            else if (junctions < MinimumJunctions) result.FaidecoyReason = "Ara gecit yetersiz: " + junctions;
+            else if (strips < grid.CellCount / 5) result.FaidecoyReason = "Kurulum yeri yetersiz: " + strips;
+            else if (result.CostGap > maxCostGap) result.FaidecoyReason = "Patika maliyet farki yuksek: " + result.CostGap;
+            else result.IsValid = true;
+            return result;
+        }
+
+        /// <summary>
         /// Yol ortasindaki gecis hucrelerini sayar: ust ve alt baglanti
         /// bantlari disinda kalan, HICBIR dikey koridora ait olmayan
         /// yurunebilir hucreler. Bunlar yatay gecitlerdir - bir birligin
@@ -112,6 +191,30 @@ namespace Frontline.Core
         /// iki hucre genisligindeki bir koridorun her hucresinin zaten uc
         /// komsusu vardir ve gecitsiz harita da gecer gorunur.
         /// </summary>
+        /// <summary>Planli harita: her patika hucresi koye bagli, her yuvanin kenarda agzi var, yer yeterli.</summary>
+        private static MapValidationResult ValidateBlueprint(BattleGrid grid)
+        {
+            var result = new MapValidationResult { FaidecoyReason = string.Empty };
+            int home = GridWays.BaseCell(grid);
+            if (!grid.IsWalkable(home)) { result.FaidecoyReason = "Koy hucresi patikada degil."; return result; }
+            bool[] seen = GridWays.Reach(grid, home);
+            int strips = 0, gateCells = 0;
+            for (int i = 0; i < grid.CellCount; i++)
+            {
+                if (grid.IsWalkable(i) && !seen[i]) { result.FaidecoyReason = "Kopuk patika: " + grid.X(i) + "," + grid.Y(i); return result; }
+                if (grid.Get(i) == CellKind.BuildStrip) strips++;
+                if (grid.GateAt(i) > 0) gateCells++;
+            }
+            List<List<int>> gates = GridWays.Gates(grid);
+            result.CorridorCount = gates.Count;
+            int marked = 0;
+            for (int g = 1; g <= 6; g++) for (int i = 0; i < grid.CellCount; i++) if (grid.GateAt(i) == g) { marked++; break; }
+            if (gateCells == 0 || gates.Count != marked) result.FaidecoyReason = "Kenarda olmayan yuva var.";
+            else if (strips < grid.CellCount / 5) result.FaidecoyReason = "Kurulum yeri yetersiz: " + strips;
+            else result.IsValid = true;
+            return result;
+        }
+
         private static int CountJunctions(BattleGrid grid, List<CorridorSpan> corridors)
         {
             int crossings = 0;

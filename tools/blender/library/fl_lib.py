@@ -31,7 +31,7 @@ import palette_data as pd
 
 LIB_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(LIB_DIR)))
-LIB_BLEND = os.path.join(LIB_DIR, "frontline_assets.blend")
+LIB_BLEND = os.environ.get("FL_BLEND") or os.path.join(LIB_DIR, "frontline_assets.blend")
 OUT_TOWERS = os.path.join(REPO, "Assets", "Frontline", "Art", "TowerSet")
 # Cevre, efekt ve mermi gorselleri: sahne kurucunun zaten okudugu klasor.
 OUT_SPRITES = os.path.join(REPO, "Assets", "Sprites", "Frontline")
@@ -436,7 +436,7 @@ ALIAS3D = {
     "armor": "olive", "armor_dark": "olive_dark", "armor_light": "olive_light",
     "pave": "cobble", "pave_dark": "stone_dark", "pave_light": "stone_light",
     # dusman birlikleri (units.py): foe_light/foe_glow artik kendi hucrelerinde
-    "pod": "foe_light", "pod_dark": "foe_dark", "tread": "rubber",
+    "hazard": "brass", "pod": "foe_light", "pod_dark": "foe_dark", "tread": "rubber",
     "plate": "foe_dark", "plate_light": "foe", "rotor": "foe_light",
 }
 

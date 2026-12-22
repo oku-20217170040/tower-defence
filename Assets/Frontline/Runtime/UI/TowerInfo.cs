@@ -66,11 +66,11 @@ namespace Frontline.Runtime.UI
         {
             switch (kind)
             {
-                case TowerKind.Ambush: return "Seri ates eder, tek tek hedefleri keser.";
-                case TowerKind.Battery: return "Yavas ama alana patlar, kalabaligi dagitir.";
-                case TowerKind.Beam: return "Uzaktan agir tek atis yapar.";
-                case TowerKind.Minefield: return "Alandaki dusmanlari yavaslatir.";
-                case TowerKind.Decoy: return "Yakin kulelerin menzilini ve hizini artirir.";
+                case TowerKind.Ambush: return "Seri ok atar, böcekleri tek tek indirir.";
+                case TowerKind.Battery: return "Ağır taşı düştüğü yerde kalabalığı ezer.";
+                case TowerKind.Beam: return "Güneşi toplar, uzaktan tek hattı yakar.";
+                case TowerKind.Minefield: return "Dumanı içinden geçen böcekleri yavaşlatır.";
+                case TowerKind.Decoy: return "Çalınca yakındaki kuleler daha uzağa, daha hızlı atar.";
             }
             return "";
         }
@@ -90,7 +90,7 @@ namespace Frontline.Runtime.UI
             {
                 info.Range = s.Range;
                 info.BarCount = 3;
-                info.Labels = new[] { "Hasar", "Hiz", "Menzil" };
+                info.Labels = new[] { "Hasar", "Hız", "Menzil" };
                 info.Values = new[]
                 {
                     Norm(Dps(s), maxDps), Norm(Rate(s), maxRate), Norm(s.Range, maxRange)
@@ -100,7 +100,7 @@ namespace Frontline.Runtime.UI
             {
                 info.Range = s.AuraRadius;
                 info.BarCount = 2;
-                info.Labels = new[] { "Yavaslatma", "Alan" };
+                info.Labels = new[] { "Yavaşlatma", "Alan" };
                 // Hiz carpani 0,6 => %40 yavaslatma; cubuk tavani %50.
                 info.Values = new[] { Norm(1f - 1f / s.SlowFactor, 0.5f), Norm(s.AuraRadius, maxRange) };
             }
@@ -142,19 +142,19 @@ namespace Frontline.Runtime.UI
                 if (db > da * 1.01f) parts.Add("Hasar +%" + Percent(db / da));
                 if (b.Range > a.Range + 0.01f) parts.Add("Menzil +" + Number(b.Range - a.Range));
                 if (b.ShotInterval > 0f && a.ShotInterval > 0f && b.ShotInterval < a.ShotInterval - 0.01f)
-                    parts.Add("Hiz +%" + Percent(a.ShotInterval / b.ShotInterval));
-                if (b.Targets > a.Targets) parts.Add("Cift hedef");
+                    parts.Add("Hız +%" + Percent(a.ShotInterval / b.ShotInterval));
+                if (b.Targets > a.Targets) parts.Add("Çift hedef");
                 if (b.BlastRadius > a.BlastRadius + 0.01f) parts.Add("Patlama +" + Number(b.BlastRadius - a.BlastRadius));
                 if (b.BurnDps > a.BurnDps) parts.Add("Yakar");
-                if (b.PierceBonus > a.PierceBonus) parts.Add("Delip gecer");
+                if (b.PierceBonus > a.PierceBonus) parts.Add("Delip geçer");
             }
             else
             {
                 if (b.AuraRadius > a.AuraRadius + 0.01f) parts.Add("Alan +" + Number(b.AuraRadius - a.AuraRadius));
-                if (b.SlowFactor > a.SlowFactor + 0.01f) parts.Add("Daha yavas");
-                if (b.Fragility > a.Fragility + 0.001f) parts.Add("Kirilgan yapar");
+                if (b.SlowFactor > a.SlowFactor + 0.01f) parts.Add("Daha yavaş");
+                if (b.Fragility > a.Fragility + 0.001f) parts.Add("Kırılgan yapar");
                 if (b.RangeBonus > a.RangeBonus + 0.001f) parts.Add("Menzil +%" + Math.Round((b.RangeBonus - a.RangeBonus) * 100f));
-                if (b.FireRateBonus > a.FireRateBonus + 0.001f) parts.Add("Hiz +%" + Math.Round((b.FireRateBonus - a.FireRateBonus) * 100f));
+                if (b.FireRateBonus > a.FireRateBonus + 0.001f) parts.Add("Hız +%" + Math.Round((b.FireRateBonus - a.FireRateBonus) * 100f));
             }
 
             var sb = new StringBuilder();

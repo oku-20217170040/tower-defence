@@ -143,7 +143,7 @@ namespace Frontline.Tests
         [Test]
         public void Wave_hazirlik_asamasinda_Hazirlan_yazar()
         {
-            Assert.AreEqual("Hazirlan", HudFormat.Wave(0, 15));
+            Assert.AreEqual("Hazırlan", HudFormat.Wave(0, 15));
         }
 
         [Test]

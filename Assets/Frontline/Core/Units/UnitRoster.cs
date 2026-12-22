@@ -111,6 +111,28 @@ namespace Frontline.Core
         }
 
         /// <summary>
+        /// Sefer kademesi: her birkac seviyede bir yeni bocek tanitilir.
+        /// 1 karinca · 2 cekirge · 3 gergedan bocegi · 4 kralice (= Default) ·
+        /// 5 tespih bocegi (ize bakmaz) · 6 yaban arisi · 7 yumurtali orumcek.
+        /// </summary>
+        public static UnitMix[] ForTier(int tier)
+        {
+            var list = new System.Collections.Generic.List<UnitMix>();
+            if (tier >= 2) list.Add(Mix(UnitType.Scout, ScoutShare, 1));
+            if (tier >= 3) list.Add(Mix(UnitType.Soldier, SoldierShare, SoldierFirstWave));
+            if (tier >= 4) list.Add(Mix(UnitType.Queen, QueenShare, QueenFirstWave));
+            if (tier >= 5) list.Add(Mix(UnitType.Blind, 0.10f, 2));
+            if (tier >= 6) list.Add(Mix(UnitType.Flyer, FlyerShare, 4));
+            if (tier >= 7) list.Add(Mix(UnitType.Brood, 0.08f, 3));
+            return list.ToArray();
+        }
+
+        private static UnitMix Mix(UnitType type, float share, int firstWave)
+        {
+            return new UnitMix { Profile = UnitProfile.For(type), Share = share, FirstWave = firstWave };
+        }
+
+        /// <summary>
         /// Default() + ucan. AYRI BIR ROSTER OLMASI BILINCLIDIR.
         ///
         /// Default() su anda uc yere bagli: ScoutTests'in entropi

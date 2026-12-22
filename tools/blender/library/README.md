@@ -197,3 +197,20 @@ Hepsi `build_v2.run([...])` ile; modüller her çağrıda yeniden yüklenir. `FL
 - **UV1 rüzgâr**: UV1.x = 5 bayrak, 6 çadır kanvası; UV1.y = bağlantı z. (birlik şeması 0-4.)
 - Dağ/uçurum kontursuz (3 derinlik katmanı + çam kümesi); efektler yeni renk + `death_spark.fbx`.
 - Önizlemeler: `tools/blender/previews_v2/`.
+
+## v3 - "Eski Köy Yolu" (spec 2026-12-22-koy-yolu-konsepti.md) - OYUNDA KULLANILAN SÜRÜM
+
+Kaynak: `koy_yolu.blend` + `koy_lib.py`, `koy_birimler.py`, `koy_kuleler.py`, `koy_us.py`, `koy_doga.py`, `koy_fx.py`.
+Çıktı: `tools/blender/out3d_v3/<grup>/` (69 FBX + 2 palet). Eski `out3d/`, `out3d_v2/` silinmedi.
+
+Pencere açmadan yeniden üretmek:
+
+    blender -b --python koy_build.py -- [units towers base nature fx] [--preview DIR] [--save]
+
+Sonra Unity'de: **Frontline/3D Blender Ciktisini Esitle + Prefab Uret**, **Sandbox Sahnesini Uret**, **Ana Menu Sahnesini Uret**, **Ikonlari Uret**.
+
+- **units** (7): karınca, çekirge, gergedan böceği, tespih böceği, yumurtalı örümcek, kraliçe karınca, yaban arısı. Bacak kimliği UV1.x 7/8 (shader yürütür).
+- **towers** (20): mg ok kulesi, cn mancınık, sn güneş aynası, tm dumanlık, rd çan kulesi; her biri kaide + 3 seviye.
+- **base** (4): köy meydanı, zemin, kapı, değirmen kanadı (`home_sails`, kodda döner).
+- **obstacles** (5): kuyu, çeşme, korkuluk, araba, kulübe. **trees** içinde ayrıca `tree_hay`.
+- **fx** (11) ve doğa grupları eski adlarını korur.

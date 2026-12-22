@@ -22,11 +22,11 @@ namespace Frontline.Runtime
             {
                 return new Palette
                 {
-                    Grass = Hex(0x6fae3e), GrassDark = Hex(0x4d8a31), GrassLight = Hex(0x98cc52),
-                    Dirt = Hex(0x8f6f48), DirtDark = Hex(0x5f472e),
+                    Grass = Hex(0x86ab52), GrassDark = Hex(0x739a48), GrassLight = Hex(0x9dbd62),
+                    Dirt = Hex(0xc09a68), DirtDark = Hex(0x8a6a45),
                     Stone = Hex(0x8b929a), StoneLight = Hex(0xb7bdc3), StoneDark = Hex(0x666d76),
                     Snow = Hex(0xf1f5f9),
-                    Water = Hex(0x3f8fb8), WaterDeep = Hex(0x2a6590), Foam = Hex(0xcfe9f2)
+                    Water = Hex(0x63b4c4), WaterDeep = Hex(0x3b8ca6), Foam = Hex(0xd9f0ee)
                 };
             }
 
@@ -40,6 +40,30 @@ namespace Frontline.Runtime
                     Snow = Hex(0xf1f5f9),
                     Water = Hex(0x6fa6c4), WaterDeep = Hex(0x4a7fa0), Foam = Hex(0xe4eef2)
                 };
+            }
+
+            public static Palette Autumn()
+            {
+                Palette p = Summer();
+                p.Grass = Hex(0xa9a650); p.GrassDark = Hex(0x8a8a40); p.GrassLight = Hex(0xc6b75f);
+                p.Dirt = Hex(0xb58a5a); p.DirtDark = Hex(0x79563a);
+                p.Water = Hex(0x4a8a9c); p.WaterDeep = Hex(0x2f6376);
+                return p;
+            }
+
+            /// <summary>Gece: renkler biraz soguk ve doygun; karanligi gunes isigi verir (WeatherView).</summary>
+            public static Palette Night()
+            {
+                Palette p = Summer();
+                p.Grass = Hex(0x6f9a63); p.GrassDark = Hex(0x5b8459); p.GrassLight = Hex(0x86b070);
+                p.Water = Hex(0x5a96b0); p.WaterDeep = Hex(0x34688a); p.Foam = Hex(0xb4cfe0);
+                return p;
+            }
+
+            public static Palette For(SceneryTheme theme)
+            {
+                return theme == SceneryTheme.Snow ? Winter() : theme == SceneryTheme.Autumn ? Autumn()
+                     : theme == SceneryTheme.Night ? Night() : Summer();
             }
 
             private static Color Hex(int rgb)
@@ -208,15 +232,11 @@ namespace Frontline.Runtime
 
             switch (kind)
             {
+                // Yol rengi burada DEGIL: patikayi piksel basina PathMask boyar
+                // (kafes 0,5 hucre; kose kose durur). Alti cayirla ayni renk.
                 case TerrainLattice.NodeKind.Corridor:
-                    return Color.Lerp(p.Dirt, p.DirtDark, 0.12f + 0.30f * patch * fleck);
-
                 case TerrainLattice.NodeKind.PathEdge:
-                    return Color.Lerp(p.DirtDark, p.Dirt, 0.25f * fleck);
-
                 case TerrainLattice.NodeKind.Reserved:
-                    return Color.Lerp(p.StoneLight, p.Stone, 0.35f * fleck);
-
                 case TerrainLattice.NodeKind.Strip:
                 {
                     // Cimen: acik/koyu lekeler.

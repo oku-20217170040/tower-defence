@@ -203,8 +203,7 @@ namespace Frontline.Runtime
                 // Yukseltme "pop" + toz (spec 6): 0,25 sn.
                 PopScale.Play(gameObject);
                 if (art3 != null)
-                    View3D.SpawnFx(art3.dustPrefab, transform.position, Quaternion.identity,
-                                   transform.lossyScale.x, 0.5f, FxProp.Mode.PuffAndShrink);
+                    Blast.Land(transform.position, 1f);
             }
 
             if (stars != null) stars.SetLevel(Level);

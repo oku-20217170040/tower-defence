@@ -199,6 +199,26 @@ namespace Frontline.Core
         /// </summary>
         public bool LeavesNoRecon;
 
+        /// <summary>Koye varinca eksilttigi can; 0 yazilmissa 1 sayilir.</summary>
+        public int BaseDamage;
+        public int DamageToBase { get { return BaseDamage > 1 ? BaseDamage : 1; } }
+
+        public bool IsBoss;
+
+        /// <summary>Bolge sonu dev bocek: tek basina gelir, cok canli, yavas, koyden cok can alir.</summary>
+        public static UnitProfile BossOf(UnitType type)
+        {
+            UnitProfile p = Infantry();
+            p.Type = type;
+            p.HpMultiplier = BossHpMultiplier;
+            p.SpeedMultiplier = 0.5f;
+            p.IsBoss = true;
+            p.BaseDamage = 10;
+            return p;
+        }
+
+        public const float BossHpMultiplier = 34f;
+
         /// <summary>Taban birlik: butun carpanlar 1, hicbir ozel davranis yok.</summary>
         public static UnitProfile Infantry()
         {

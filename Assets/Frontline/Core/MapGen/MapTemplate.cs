@@ -34,5 +34,17 @@ namespace Frontline.Core
         /// kule kurulabilir hale gelir (bkz. <see cref="SceneryMap"/>).
         /// </summary>
         public int SceneryPercent;
+
+        /// <summary>
+        /// Patika kivrimi: koridor merkezinin saga/sola en cok kac hucre
+        /// kaydigi. 0 = duz dikey koridor (eski davranis, birebir ayni harita).
+        /// </summary>
+        public int Winding;
+
+        /// <summary>Elle cizilmis plan (bkz. Blueprints). Doluysa koridor alanlari kullanilmaz.</summary>
+        public string Blueprint;
+
+        /// <summary>Plan sagdan sola aynalansin mi.</summary>
+        public bool Mirror;
     }
 }

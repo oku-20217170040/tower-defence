@@ -14,14 +14,17 @@ Script sabit seed kullanir, ayni dosyalari yeniden uretir.
 | `tower_upgrade.wav` | Kule yukseltme |
 | `tower_sell.wav` | Kule satisi |
 | `base_hit.wav` | Us vuruldu |
+| `tower_fire_mg.wav`, `tower_fire_sniper.wav`, `tower_fire_timewarp.wav` | Ok, ayna, duman |
+| `unit_death.wav`, `wave_start.wav`, `tower_build.wav`, `ui_click.wav` | Bocek olumu, koy cani, insa, dugme |
+| `thunder.wav`, `collapse.wav`, `horn.wav`, `rain_loop.wav`, `wind_loop.wav` | Gok gurultusu, yikilma, dev bocek borusu, yagmur, ruzgar |
+| `victory.wav`, `defeat.wav`, `music_loop.wav` | Sonuc ezgileri ve muzik (kendi bestemiz) |
 
 Yeniden uretmek: `python tools/audio/gen_sfx.py` (numpy gerekir).
 
-## Onceden var olan dosyalar (kaynak KAYITLI DEGIL)
+## Oyundan cikarilanlar (22 Aralik 2026)
 
-`Assets/Resources/Audio/*.mp3` (`defeat`, `music_loop`, `tower_build`,
-`tower_fire_mg`, `tower_fire_sniper`, `tower_fire_timewarp`, `ui_click`,
-`unit_death`, `victory`, `wave_start`) ve `Assets/Audio/SFX/*.wav`,
-`Assets/Audio/Music/*` projeye bu oturumdan once girdi. Kaynaklari ve
-lisanslari depoda belgelenmemis. **Yayindan once** her birinin kaynagi ve
-lisansi dogrulanmali; belgelenemeyen dosya yukaridaki uretici ile degistirilmeli.
+Kaynagi belgelenmemis eski mp3'ler oyundan cikarildi ve silinmeden
+`tools/audio/eski_mp3/` altina tasindi; derlemeye girmezler.
+`Assets/Audio/SFX`, `Assets/Audio/Music` yalnizca derlemeye girmeyen eski
+`MainMenu.unity` sahnesinde referansli; bu yuzden APK'ya girmezler.
+Kaynaklari yine belgesizdir: kullanmadan once dogrula.

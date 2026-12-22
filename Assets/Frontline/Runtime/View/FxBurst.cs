@@ -37,9 +37,11 @@ namespace Frontline.Runtime
 
         private static FxBurst Rent()
         {
-            if (pool.Count > 0)
+            // Sahne degisince havuzdaki nesneler yok olur; olu kayitlar atlanir.
+            while (pool.Count > 0)
             {
                 FxBurst reused = pool.Pop();
+                if (reused == null) continue;
                 reused.gameObject.SetActive(true);
                 return reused;
             }

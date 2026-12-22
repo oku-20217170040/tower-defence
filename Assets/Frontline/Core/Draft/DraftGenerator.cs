@@ -123,7 +123,8 @@ namespace Frontline.Core
                 Tower = TowerKind.Battery,
                 Passive = PassiveKind.None,
                 Corridor = -1,
-                Amount = 10 + 2 * wave
+                // Fiyatlarla ayni x5 olcek (3 Eylul 2026); eskiden 1/5'i kaliyordu.
+                Amount = 50 + 10 * wave
             });
             weights.Add(3f);
 

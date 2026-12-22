@@ -81,7 +81,7 @@ namespace Frontline.Tests
             // Keskin nisanci sv1->2: menzil +1 (SniperRangePerLevel).
             StringAssert.Contains("Menzil +1", TowerInfoBuilder.UpgradeEffect(TowerKind.Beam, 1));
             // Makineli sv2->3: cift namlu.
-            StringAssert.Contains("Cift hedef", TowerInfoBuilder.UpgradeEffect(TowerKind.Ambush, 2));
+            StringAssert.Contains("Çift hedef", TowerInfoBuilder.UpgradeEffect(TowerKind.Ambush, 2));
         }
     }
 }

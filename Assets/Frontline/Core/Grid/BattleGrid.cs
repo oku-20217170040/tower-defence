@@ -10,6 +10,9 @@ namespace Frontline.Core
     public sealed class BattleGrid
     {
         private readonly CellKind[] cells;
+        private readonly bool[] bridge;
+        private readonly byte[] gate;
+        private readonly SceneryKind[] hint;
 
         public int Width { get; }
         public int Height { get; }
@@ -25,11 +28,26 @@ namespace Frontline.Core
             Width = width;
             Height = height;
             cells = new CellKind[width * height];
+            bridge = new bool[cells.Length];
+            gate = new byte[cells.Length];
+            hint = new SceneryKind[cells.Length];
         }
 
         public int Index(int x, int y) => y * Width + x;
         public int X(int index) => index % Width;
         public int Y(int index) => index / Width;
+
+        /// <summary>Su ustunden gecen patika hucresi mi (kopru)?</summary>
+        public bool IsBridge(int index) => bridge[index];
+        public void SetBridge(int index, bool value) => bridge[index] = value;
+
+        /// <summary>Bocek yuvasi numarasi (1..6); 0 = yuva degil.</summary>
+        public int GateAt(int index) => gate[index];
+        public void SetGate(int index, int value) => gate[index] = (byte)value;
+
+        /// <summary>Planin istedigi ortu turu; None = tohum secer.</summary>
+        public SceneryKind HintAt(int index) => hint[index];
+        public void SetHint(int index, SceneryKind value) => hint[index] = value;
 
         public bool InBounds(int x, int y) => x >= 0 && x < Width && y >= 0 && y < Height;
 

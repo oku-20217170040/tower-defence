@@ -258,6 +258,23 @@ namespace Frontline.Runtime
         }
 
         /// <summary>Kademeyi degistirir; gecis yumusak olur.</summary>
+        private Vector2 glanceTo;
+        private float glanceUntil = -1f;
+
+        /// <summary>Kamerayi yumusakca bir noktaya goturur; oyuncu dokununca birakir.</summary>
+        public void Glance(Vector2 target, float seconds)
+        {
+            glanceTo = target;
+            glanceUntil = Time.unscaledTime + seconds;
+        }
+
+        private void StepGlance()
+        {
+            if (glanceUntil < 0f) return;
+            if (Time.unscaledTime > glanceUntil || Input.GetMouseButton(0) || Input.touchCount > 0) { glanceUntil = -1f; return; }
+            MoveTo(Vector2.Lerp(focus, glanceTo, 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime)));
+        }
+
         public void SetTier(CameraTier tier)
         {
             bool changed = tier != Tier;
@@ -342,6 +359,7 @@ namespace Frontline.Runtime
                 if (perspective) HandleMouseYaw();
             }
 
+            StepGlance();
             ApplyZoomSmoothing();
         }
 
@@ -571,8 +589,8 @@ namespace Frontline.Runtime
 
             if (RenderSettings.fog)
             {
-                RenderSettings.fogStartDistance = CameraTiers.FogStart(distance);
-                RenderSettings.fogEndDistance = CameraTiers.FogEnd(distance);
+                RenderSettings.fogStartDistance = CameraTiers.FogStart(distance) * Mathf.Lerp(0.62f, 1f, NatureView.Haze);
+                RenderSettings.fogEndDistance = CameraTiers.FogEnd(distance) * NatureView.Haze;
             }
 
             SetShadowDistance(CameraTiers.ShadowDistance(distance));

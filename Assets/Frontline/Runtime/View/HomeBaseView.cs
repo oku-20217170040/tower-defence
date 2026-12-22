@@ -77,6 +77,7 @@ namespace Frontline.Runtime
         private GameObject ground3D;
         private Transform portcullis;
         private Transform hitFx;
+        private Transform sails;
         private Vector3 portcullisRest;
         private float gateClock = -1f;
         private ArtLibrary art3D;
@@ -164,6 +165,7 @@ namespace Frontline.Runtime
         private void Build3D(ArtLibrary art)
         {
             castle = View3D.Attach(art.basePrefab, transform, "Castle");
+            art.ApplyTheme(castle);
 
             Transform p = View3D.FindByPrefix(castle.transform, "Portcullis");
             if (p != null)
@@ -175,10 +177,20 @@ namespace Frontline.Runtime
             }
             hitFx = View3D.FindByPrefix(castle.transform, "HitFx");
 
+            Transform hub = View3D.FindByPrefix(castle.transform, "MillHub");
+            if (hub != null && art.baseSailsPrefab != null)
+            {
+                sails = new GameObject("Sails").transform;
+                sails.SetParent(castle.transform, false);
+                sails.position = hub.position;
+                View3D.Attach(art.baseSailsPrefab, sails, "SailsModel");
+            }
+
             if (art.baseGroundPrefab != null)
             {
                 ground3D = Object.Instantiate(art.baseGroundPrefab, transform.parent);
                 ground3D.name = "HomeBaseGround3D";
+                art.ApplyTheme(ground3D);
             }
         }
 
@@ -214,7 +226,7 @@ namespace Frontline.Runtime
                 // 3D: model merkezi us hucresinin CenterUp (1,2) hucre ustunde;
                 // kapi (Door) BaseGateGeometry.Door ile ayni noktaya duser.
                 float cell = world.Space.CellSize;
-                anchor = world.Space.CellToWorld(world.BaseCell)
+                anchor = world.BaseAnchor
                          + Vector2.up * (BaseGateGeometry.CenterUp * cell);
                 transform.position = anchor;
                 worldScale = cell;
@@ -276,6 +288,7 @@ namespace Frontline.Runtime
 
             float dx = world.Grid.X(cell) - world.Grid.X(world.BaseCell);
             float dy = world.Grid.Y(cell) - world.Grid.Y(world.BaseCell);
+            if (world.Planned) dx += 0.5f;   // koy iki hucrelik yolun ortasinda (BaseAnchor)
             return BaseGateGeometry.IsReserved(dx, dy);
         }
 
@@ -295,8 +308,7 @@ namespace Frontline.Runtime
             if (castle != null)
             {
                 Vector3 at = hitFx != null ? hitFx.position : (Vector3)anchor;
-                View3D.SpawnFx(art3D != null ? art3D.hitBurstPrefab : null, at, Quaternion.identity,
-                               worldScale * 0.8f, 0.3f, FxProp.Mode.PuffAndShrink);
+Blast.Hit(at, worldScale * 0.9f, new Color(1f, 0.62f, 0.3f));
                 return;
             }
 
@@ -314,9 +326,7 @@ namespace Frontline.Runtime
         {
             if (castle != null)
             {
-                View3D.SpawnFx(art3D != null ? art3D.hitBurstPrefab : null,
-                               hitFx != null ? hitFx.position : (Vector3)anchor, Quaternion.identity,
-                               worldScale * 2.2f, 0.9f, FxProp.Mode.PuffAndShrink);
+Blast.Fireball(hitFx != null ? hitFx.position : (Vector3)anchor, worldScale * 1.9f, true);
                 return;
             }
 
@@ -329,6 +339,7 @@ namespace Frontline.Runtime
             if (castle != null)
             {
                 UpdateGate();
+                if (sails != null) sails.localRotation = Quaternion.Euler(0f, Time.time * 28f % 360f, 0f);
                 if (shakeTimer > 0f)
                 {
                     shakeTimer -= Time.deltaTime;

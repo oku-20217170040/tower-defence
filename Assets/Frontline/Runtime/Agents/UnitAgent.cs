@@ -205,7 +205,7 @@ namespace Frontline.Runtime
             // Mayin tarlasi alanindaki hucrede gecis suresi uzar. Birlik bunu
             // ALGILAMAZ - rota degismez, yalnizca yavaslar.
             float slow = SlowFactorHere;
-            float step = cellsPerSecond * profile.SpeedMultiplier / slow
+            float step = cellsPerSecond * world.Nature.UnitSpeed * profile.SpeedMultiplier / slow
                          * world.Space.CellSize * Time.deltaTime;
 
             transform.position = Vector2.MoveTowards(transform.position, target, step);
@@ -222,7 +222,7 @@ namespace Frontline.Runtime
         /// <summary>Birligin us hucresine gore konumu, hucre cinsinden.</summary>
         private Vector2 OffsetFromBase()
         {
-            Vector2 baseWorld = world.Space.CellToWorld(world.BaseCell);
+            Vector2 baseWorld = world.BaseAnchor;
             return ((Vector2)transform.position - baseWorld) / world.Space.CellSize;
         }
 
@@ -268,13 +268,13 @@ namespace Frontline.Runtime
             }
 
             float cell = world.Space.CellSize;
-            Vector2 baseWorld = world.Space.CellToWorld(world.BaseCell);
+            Vector2 baseWorld = world.BaseAnchor;
             GatePoint gp = gatePoints[gateIndex];
             Vector2 target = baseWorld + new Vector2(gp.X, gp.Y) * cell;
 
             TurnToward(target - (Vector2)transform.position, Time.deltaTime);
 
-            float step = cellsPerSecond * profile.SpeedMultiplier / SlowFactorHere
+            float step = cellsPerSecond * world.Nature.UnitSpeed * profile.SpeedMultiplier / SlowFactorHere
                          * cell * Time.deltaTime;
             transform.position = Vector2.MoveTowards(transform.position, target, step);
 
@@ -288,7 +288,7 @@ namespace Frontline.Runtime
         /// <summary>Kapinin ici (dunya): giris gorselinin kayboldugu yer.</summary>
         private Vector2 GateInsideWorld()
         {
-            Vector2 baseWorld = world.Space.CellToWorld(world.BaseCell);
+            Vector2 baseWorld = world.BaseAnchor;
             GatePoint inside = BaseGateGeometry.Inside;
             return baseWorld + new Vector2(inside.X, inside.Y) * world.Space.CellSize;
         }
@@ -373,7 +373,7 @@ namespace Frontline.Runtime
             {
                 Vector2 inside = IsApproachingGate
                     ? GateInsideWorld()
-                    : world.Space.CellToWorld(world.BaseCell);
+                    : world.BaseAnchor;
                 BaseEntry.Spawn3D(view3D.Model, transform, inside);
                 return;
             }
@@ -385,7 +385,7 @@ namespace Frontline.Runtime
             // kaybolur); eski davranista us hucresine cekiliyordu.
             Vector2 entryTarget = IsApproachingGate
                 ? GateInsideWorld()
-                : world.Space.CellToWorld(world.BaseCell);
+                : world.BaseAnchor;
 
             BaseEntry.Spawn(sprite, entryTarget, view.sortingOrder);
         }
@@ -407,15 +407,11 @@ namespace Frontline.Runtime
             world.UnregisterUnit(this);
 
             // Olum ACIK renkte soner. 3D: kivilcim modeli (yoksa sprite puf).
-            ArtLibrary art3 = ArtLibrary.Instance;
-            if (GetComponent<UnitView3D>() != null && art3 != null && art3.deathPrefab != null)
-            {
-                View3D.SpawnFx(art3.deathPrefab, transform.position + Vector3.back * 0.25f,
-                               Quaternion.identity, world.Space.CellSize * 1.7f, 0.5f, FxProp.Mode.PuffAndShrink);
-            }
+            if (GetComponent<UnitView3D>() != null)
+                Blast.Splat(transform.position, profile.Type, profile.IsBoss ? 2.4f : transform.localScale.x);
             else
-            DeathPuff.Spawn(transform.position, new Color(1f, 0.95f, 0.8f, 0.9f),
-                            world.Space.CellSize * 0.7f, 25);
+                DeathPuff.Spawn(transform.position, new Color(1f, 0.95f, 0.8f, 0.9f),
+                                world.Space.CellSize * 0.7f, 25);
 
             Finished?.Invoke(this);
             Destroy(gameObject);

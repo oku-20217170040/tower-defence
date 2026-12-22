@@ -37,6 +37,9 @@ namespace Frontline.Runtime
 
         private static readonly int ReconTexId = Shader.PropertyToID("_ReconTex");
         private static readonly int ReconRectId = Shader.PropertyToID("_ReconRect");
+        private static readonly int PathTexId = Shader.PropertyToID("_PathTex");
+        private static readonly int PathRectId = Shader.PropertyToID("_PathRect");
+        private Texture2D pathTexture;
 
         /// <summary>Dunya kurulduktan sonra cagrilir.</summary>
         public void Build(BattleGrid grid, GridSpace space, TerrainHeightField heights, int seed)
@@ -52,7 +55,7 @@ namespace Frontline.Runtime
 
             ArtLibrary art = ArtLibrary.Instance;
             bool snow = art != null && art.theme == SceneryTheme.Snow;
-            var palette = snow ? TerrainMeshBuilder.Palette.Winter() : TerrainMeshBuilder.Palette.Summer();
+            var palette = TerrainMeshBuilder.Palette.For(art != null ? art.theme : SceneryTheme.Default);
             bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
 
             terrainMesh = TerrainMeshBuilder.BuildTerrain(heights.Lattice, palette, seed, linear);
@@ -66,6 +69,26 @@ namespace Frontline.Runtime
 
             // Kesif izi dikdortgeni (dokuyla ayni): izgaranin sol-alt kosesi + 1/boyut.
             SetReconRect(space);
+            if (terrainInstance != null)
+            {
+                Vector4 rect;
+                pathTexture = PathMask.Build(grid, space, out rect);
+                terrainInstance.SetTexture(PathTexId, pathTexture);
+                terrainInstance.SetVector(PathRectId, rect);
+                if (snow)
+                {
+                    terrainInstance.SetColor("_PathDirt", new Color(0.66f, 0.62f, 0.58f));
+                    terrainInstance.SetColor("_PathEdge", new Color(0.50f, 0.47f, 0.46f));
+                    terrainInstance.SetColor("_PathRut", new Color(0.56f, 0.52f, 0.49f));
+                    terrainInstance.SetColor("_PathGrass", new Color(0.86f, 0.90f, 0.93f));
+                }
+                else if (art != null && art.theme == SceneryTheme.Autumn)
+                {
+                    terrainInstance.SetColor("_PathDirt", new Color(0.86f, 0.70f, 0.50f));
+                    terrainInstance.SetColor("_PathEdge", new Color(0.50f, 0.35f, 0.23f));
+                    terrainInstance.SetColor("_PathGrass", new Color(0.74f, 0.62f, 0.30f));
+                }
+            }
         }
 
         /// <summary>ReconOverlay'in dokusunu arazi shader'ina baglar.</summary>
@@ -106,6 +129,7 @@ namespace Frontline.Runtime
             if (waterGo != null) Destroy(waterGo);
             if (terrainMesh != null) Destroy(terrainMesh);
             if (waterMesh != null) Destroy(waterMesh);
+            if (pathTexture != null) Destroy(pathTexture);
             terrainGo = waterGo = null;
             terrainMesh = waterMesh = null;
             TerrainTriangles = WaterTriangles = 0;

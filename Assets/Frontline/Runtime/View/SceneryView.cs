@@ -58,6 +58,10 @@ namespace Frontline.Runtime
 
         [Tooltip("Harita DISINDAKI etek dagi olcegi ve halka sayisi.")]
         public float skirtScale = 0.9f;
+
+        [Tooltip("Gecilemez hucredeki koy esyasinin olcegi.")]
+        public float obstacleScale = 0.95f;
+
         public int skirtRings = 2;
 
         [Header("Dekor (yikilmaz)")]
@@ -124,18 +128,19 @@ namespace Frontline.Runtime
         /// gorsel cocukta. Boyut modelin kendi sinirlarindan hucreye oturtulur
         /// (dosya adina/olcegine bagimli degil).
         /// </summary>
-        private Transform Create3D(string name, int cell, GameObject prefab, float scale, bool fit)
+        private Transform Create3D(string name, int cell, GameObject prefab, float scale, bool fit, float turn = 360f)
         {
-            return Create3DAt(name, cell, world.Space.CellToWorld(cell), prefab, scale, fit);
+            return Create3DAt(name, cell, world.Space.CellToWorld(cell), prefab, scale, fit, turn);
         }
 
-        private Transform Create3DAt(string name, int cell, Vector2 pos, GameObject prefab, float scale, bool fit)
+        private Transform Create3DAt(string name, int cell, Vector2 pos, GameObject prefab, float scale, bool fit, float turn = 360f)
         {
             var go = new GameObject(name + " " + cell);
             go.transform.SetParent(root, false);
             go.transform.position = pos;
 
             GameObject model = View3D.Attach(prefab, go.transform, "Model");
+            if (ArtLibrary.Instance != null) ArtLibrary.Instance.ApplyTheme(model);
             float cellSize = world.Space.CellSize;
             float k = cellSize * scale;
             if (fit)
@@ -150,7 +155,8 @@ namespace Frontline.Runtime
                 }
             }
             go.transform.localScale = new Vector3(k, k, k);
-            go.transform.rotation = Quaternion.Euler(0f, 0f, ((uint)cell * 97u % 360u));
+            go.transform.rotation = Quaternion.Euler(0f, 0f,
+                (((uint)cell * 97u % 360u) / 360f - (turn < 360f ? 0.5f : 0f)) * turn);
 
             float ground = world.Heights != null ? world.Heights.HeightAt(pos.x, pos.y) : 0f;
             model.transform.localPosition = new Vector3(0f, 0f, -ground / Mathf.Max(0.0001f, k));
@@ -205,12 +211,70 @@ namespace Frontline.Runtime
             meshTransform.Remove(scenery);
         }
 
+        // Hic kimildamayan sus (dekor, cit, tarla, etek tepeleri): matris bir kez
+        // hesaplanir. Static batching telefonda ve sahne ikinci kez acildiginda
+        // tutmuyordu: 127 parca = 127 cagri + golge.
+        private struct Still { public Matrix4x4 m; public Vector3 c; public float r; }
+        private sealed class StillGroup
+        {
+            public Mesh mesh; public Material material; public bool shadow;
+            public readonly List<Still> items = new List<Still>();
+            public Matrix4x4[] buffer;
+        }
+        private readonly List<StillGroup> stills = new List<StillGroup>();
+
+        /// <summary>Kokun altindaki butun modelleri toplu cizime alir; alinamazsa eski yola duser.</summary>
+        private void Bake(Transform parent)
+        {
+            if (!SystemInfo.supportsInstancing) { StaticBatchingUtility.Combine(parent.gameObject); return; }
+            foreach (MeshRenderer rend in parent.GetComponentsInChildren<MeshRenderer>())
+            {
+                var mf = rend.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null || rend.sharedMaterials.Length != 1 || rend.sharedMaterial == null || !rend.sharedMaterial.enableInstancing) continue;
+                bool shadow = rend.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off;
+                StillGroup g = null;
+                for (int i = 0; i < stills.Count; i++)
+                    if (stills[i].mesh == mf.sharedMesh && stills[i].material == rend.sharedMaterial && stills[i].shadow == shadow) { g = stills[i]; break; }
+                if (g == null) { g = new StillGroup { mesh = mf.sharedMesh, material = rend.sharedMaterial, shadow = shadow }; stills.Add(g); }
+                Bounds b = rend.bounds;
+                g.items.Add(new Still { m = rend.transform.localToWorldMatrix, c = b.center, r = b.extents.magnitude + (shadow ? 2.5f : 0.2f) });
+                g.buffer = null;
+                rend.enabled = false;
+            }
+        }
+
+        private void DrawStills()
+        {
+            for (int s = 0; s < stills.Count; s++)
+            {
+                StillGroup g = stills[s];
+                if (g.buffer == null) g.buffer = new Matrix4x4[g.items.Count];
+                int n = 0;
+                for (int i = 0; i < g.items.Count; i++)
+                {
+                    Still it = g.items[i];
+                    bool visible = true;
+                    for (int p = 0; p < 6; p++)
+                        if (frustum[p].GetDistanceToPoint(it.c) < -it.r) { visible = false; break; }
+                    if (visible) g.buffer[n++] = it.m;
+                }
+                if (n == 0) continue;
+                var rp = new RenderParams(g.material)
+                {
+                    shadowCastingMode = g.shadow ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off,
+                    receiveShadows = true, layer = gameObject.layer
+                };
+                Graphics.RenderMeshInstanced(rp, g.mesh, 0, g.buffer, n);
+            }
+        }
+
         private void DrawInstanced()
         {
-            if (groups.Count == 0) return;
+            if (groups.Count == 0 && stills.Count == 0) return;
             Camera cam = Camera.main;
             if (cam == null) return;
             GeometryUtility.CalculateFrustumPlanes(cam, frustum);
+            DrawStills();
 
             foreach (var kv in groups)
             {
@@ -319,6 +383,7 @@ namespace Frontline.Runtime
 
             SpawnMountains();
             SpawnDecor();
+            SpawnRoadworks();
         }
 
         /// <summary>
@@ -372,14 +437,41 @@ namespace Frontline.Runtime
                     continue;
                 }
 
-                if (kind == CellKind.Blocked && cliffs && roll < cliffChance && TouchesPlayable(i))
+                if (kind == CellKind.Blocked && cliffs && !Has3D(art.obstaclePrefabs) && roll < cliffChance && TouchesPlayable(i))
                 {
                     Create3D("Cliff", i, Pick(art.cliffPrefabs, i), cliffScale, false);
                 }
             }
 
+            if (cliffs && Has3D(art.obstaclePrefabs)) SpawnFences(art);
+
             root = keep;
-            StaticBatchingUtility.Combine(droot.gameObject);
+            Bake(droot);
+        }
+
+        /// <summary>Tarla siniri: haritanin iki yanina ahsap cit, arada bosluk ve tabela.</summary>
+        private void SpawnFences(ArtLibrary art)
+        {
+            BattleGrid grid = world.Grid;
+            float cs = world.Space.CellSize;
+            GameObject fence = art.cliffPrefabs[0];
+            GameObject sign = art.cliffPrefabs[art.cliffPrefabs.Length - 1];
+            for (int s = 0; s < 2; s++)
+            {
+                for (int y = 2; y < grid.Height - 1; y++)
+                {
+                    // Yan yuvanin agzina ve nehre cit cekilmez.
+                    int edge = grid.Index(s == 0 ? 0 : grid.Width - 1, y);
+                    if (grid.IsWalkable(edge) || grid.Get(edge) == CellKind.Water) continue;
+                    uint h = (uint)(y * 2 + s + 7) * 2246822519u; h ^= h >> 15; h *= 2654435761u; h ^= h >> 13;
+                    if (h % 5u == 0u) continue;
+                    Vector2 c = world.Space.CellToWorld(grid.Index(s == 0 ? 0 : grid.Width - 1, y));
+                    c.x += (s == 0 ? -0.62f : 0.62f) * cs;
+                    bool post = h % 11u == 1u;
+                    Transform t = Create3DAt("Fence", y * 2 + s, c, post ? sign : fence, 1f, false, 0f);
+                    if (!post) t.rotation = Quaternion.Euler(0f, 0f, 90f + (h % 9u) - 4f);
+                }
+            }
         }
 
         private bool TouchesPlayable(int cell)
@@ -416,12 +508,14 @@ namespace Frontline.Runtime
                 root = mroot;
                 for (int i = 0; i < world.Grid.CellCount; i++)
                 {
-                    if (world.Grid.Get(i) != CellKind.Blocked) continue;
+                    // Yikilamayan her sey DOGADIR; koy yapilari Spawn'da, yikilabilir.
+                    if (world.Grid.Get(i) != CellKind.Blocked || world.Planned) continue;
                     Create3D("Mountain", i, Pick(art.mountainPrefabs, i), mountainScale, false);
                 }
+                if (world.Planned && Has3D(art.farmPrefabs)) SpawnFarms(art);
                 SpawnSkirtMountains(art);
                 root = keep;
-                StaticBatchingUtility.Combine(mroot.gameObject);
+                Bake(mroot);
                 return;
             }
 
@@ -441,6 +535,66 @@ namespace Frontline.Runtime
         /// kurulum seridi ve koridorlar temiz okunur. Hucre disi oldugu icin
         /// oyun mantigina dokunmaz.
         /// </summary>
+        /// <summary>Koyun iki yanindaki tarlalar: 2x2 hucrelik kareler, harita disina da tasar.</summary>
+        private void SpawnFarms(ArtLibrary art)
+        {
+            BattleGrid grid = world.Grid;
+            float cs = world.Space.CellSize;
+            Vector2 o = world.Space.CellToWorld(0);
+            for (int by = -2; by <= 1; by++)
+                for (int bx = -2; bx < grid.Width / 2 + 2; bx++)
+                {
+                    bool inside = bx >= 0 && bx < grid.Width / 2 && by >= 0;
+                    if (inside && (by > 0 || grid.Get(grid.Index(bx * 2, 0)) != CellKind.Blocked)) continue;
+                    int mid = grid.Width / 4;
+                    if (Mathf.Abs(bx - mid) <= (by >= -1 ? 1 : 0)) continue;       // koyun onu ve avlusu acik
+                    uint h = (uint)((bx + 9) * 73 + (by + 5) * 151 + world.TerrainSeed) * 2246822519u; h ^= h >> 15;
+                    if (h % 5u == 0u) continue;                                     // nadas
+                    Vector2 c = o + new Vector2(bx * 2 + 0.5f, by * 2 + 0.5f) * cs;
+                    Create3DAt("Farm", (bx + 9) * 40 + by + 5, c, art.farmPrefabs[(int)((h >> 7) % (uint)art.farmPrefabs.Length)], 0.94f, false, 0f);
+                }
+        }
+
+        /// <summary>Kopruler ve yuvalar (sel kopruyu goturdugunde gizlenir).</summary>
+        private void SpawnRoadworks()
+        {
+            ArtLibrary art = ArtLibrary.Instance;
+            BattleGrid grid = world.Grid;
+            if (art == null || !world.Planned) return;
+            float cs = world.Space.CellSize;
+            if (art.bridgePrefab != null)
+                for (int y = 0; y + 1 < grid.Height; y += 2)
+                    for (int x = 0; x + 1 < grid.Width; x += 2)
+                    {
+                        int cell = grid.Index(x, y);
+                        if (!grid.IsBridge(cell)) continue;
+                        bool across = x > 1 && grid.IsWalkable(grid.Index(x - 1, y));
+                        Transform t = Create3DAt("Bridge", cell, world.Space.CellToWorld(cell) + Vector2.one * 0.5f * cs, art.bridgePrefab, 1f, false, 0f);
+                        t.GetChild(0).localPosition = Vector3.zero;                  // guverte yuksekligi modelin icinde
+                        if (across) t.rotation = Quaternion.Euler(0f, 0f, 90f);
+                        bridges[cell] = t.gameObject;
+                    }
+            if (art.nestPrefab == null) return;
+            for (int g = 0; g < world.Gates.Count; g++)
+            {
+                Vector2 c = world.GateWorld(g), way = world.GateOut(g);
+                Transform t = Create3DAt("Nest", 700 + g, c + way * 0.75f * cs, art.nestPrefab, 1f, false, 0f);
+                t.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg - 90f);
+            }
+        }
+
+        private readonly Dictionary<int, SceneryKind> kinds = new Dictionary<int, SceneryKind>();
+        private readonly Dictionary<int, GameObject> bridges = new Dictionary<int, GameObject>();
+
+        /// <summary>Sel: bu hucredeki kopru parcasini goster / gizle. Kopru yoksa false.</summary>
+        public bool ShowBridge(int cell, bool visible)
+        {
+            GameObject b;
+            if (!bridges.TryGetValue(cell, out b) || b == null) return false;
+            b.SetActive(visible);
+            return true;
+        }
+
         private void SpawnSkirtMountains(ArtLibrary art)
         {
             BattleGrid grid = world.Grid;
@@ -478,21 +632,36 @@ namespace Frontline.Runtime
             float jy = (((h >> 10) % 100u) / 100f - 0.5f) * 0.9f;
             float sc = skirtScale * (0.85f + ((h >> 17) % 40u) / 100f);
             Vector2 pos = o + dx * (x + jx) + dy * (y + jy);
-            Create3DAt("Skirt", salt, pos, Pick(art.mountainPrefabs, salt), sc, false);
+            // Yuva agzi ve nehir vadisi acik kalir; koyun iki yani tarladir.
+            float cs = world.Space.CellSize;
+            for (int g = 0; g < world.Gates.Count; g++)
+                if ((world.GateWorld(g) - pos).magnitude < 2.6f * cs) return;
+            BattleGrid grid = world.Grid;
+            int ex = Mathf.Clamp(Mathf.RoundToInt(x + jx), 0, grid.Width - 1), ey = Mathf.Clamp(Mathf.RoundToInt(y + jy), 0, grid.Height - 1);
+            for (int k = -1; k <= 1; k++)
+            {
+                int nx = x < 0 || x > grid.Width - 1 ? ex : Mathf.Clamp(ex + k, 0, grid.Width - 1);
+                int ny = nx == ex ? Mathf.Clamp(ey + k, 0, grid.Height - 1) : ey;
+                if (grid.Get(grid.Index(nx, ny)) == CellKind.Water) return;
+            }
+            if (world.Planned && y < 5f) return;
+            Create3DAt("Skirt", salt, pos, Pick(art.mountainPrefabs, salt), sc, false, 40f);
         }
 
         private void Spawn(int cell)
         {
             SceneryKind kind = world.Scenery.KindAt(cell);
             if (kind == SceneryKind.None) return;
+            kinds[cell] = kind;
 
-            bool isRock = kind == SceneryKind.Rock;
+            bool isRock = kind == SceneryKind.Rock, isHouse = kind == SceneryKind.House;
 
             ArtLibrary art = ArtLibrary.Instance;
-            GameObject[] list = art == null ? null : (isRock ? art.rockPrefabs : art.treePrefabs);
+            GameObject[] list = art == null ? null : (isHouse ? art.obstaclePrefabs : isRock ? art.rockPrefabs : art.treePrefabs);
             if (Has3D(list))
             {
-                Transform t = Create3D(isRock ? "Rock" : "Tree", cell, Pick(list, cell), sceneryScale, false);
+                Transform t = Create3D(isHouse ? "House" : isRock ? "Rock" : "Tree", cell, Pick(list, cell),
+                                       isHouse ? obstacleScale : sceneryScale, false, isHouse ? 30f : 360f);
                 t.gameObject.AddComponent<SceneryScale3D>().baseScale = t.localScale.x;
                 RegisterInstanced(t);
                 standing3D[cell] = t;
@@ -533,18 +702,21 @@ namespace Frontline.Runtime
         /// <summary>Ortu yikildi: gorseli kaldir, yerine cukur birak.</summary>
         private void OnCleared(int cell)
         {
+            SceneryKind fallen;
+            if (!kinds.TryGetValue(cell, out fallen)) fallen = SceneryKind.Tree;
             Transform t3;
             if (standing3D.TryGetValue(cell, out t3))
             {
                 if (t3 != null)
                 {
+                    Blast.Collapse(world.Space.CellToWorld(cell), fallen);
                     UnregisterInstanced(t3);
                     Destroy(t3.gameObject);
                 }
                 standing3D.Remove(cell);
                 tracked.Remove(cell);
                 ArtLibrary art = ArtLibrary.Instance;
-                if (root != null && art != null && Has3D(art.craterPrefabs))
+                if (root != null && art != null && Has3D(art.craterPrefabs) && !HomeBaseView.IsReservedCell(world, cell))
                     Create3D("Crater", cell, Pick(art.craterPrefabs, cell), craterScale, false);
                 return;
             }
@@ -613,7 +785,10 @@ namespace Frontline.Runtime
         {
             standing.Clear();
             standing3D.Clear();
+            kinds.Clear();
+            bridges.Clear();
             groups.Clear();
+            stills.Clear();
             tracked.Clear();
 
             if (root != null) Destroy(root.gameObject);

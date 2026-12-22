@@ -58,54 +58,45 @@ namespace Frontline.Runtime.UI
             if (economy == null) economy = FindFirstObjectByType<EconomyRunner>();
             if (world == null) world = FindFirstObjectByType<Battlefield>();
             if (targetCamera == null) targetCamera = Camera.main;
+            draft = FindFirstObjectByType<DraftView>();
+            run = FindFirstObjectByType<RunController>();
 
             Build();
         }
 
+        private DraftView draft;
+        private RunController run;
+
         private void Build()
         {
-            var canvasGo = new GameObject("TowerActionPanel_Canvas", typeof(RectTransform),
-                typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            canvasGo.transform.SetParent(transform, false);
-
-            var canvas = canvasGo.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            // RunScreen (100) UZERINDE, RadialBuildMenu (150) ALTINDA; ikisi
-            // ayni anda acik olmaz.
-            canvas.sortingOrder = 120;
-
-            var scaler = canvasGo.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080f, 2340f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 1f;
-
-            root = UiKit.Container("Root", canvasGo.transform);
-            UiKit.Stretch(root);
+            Canvas canvas;
+            // Kok TUM ekrandir (guvenli alan degil): konumlar ekran pikselinden cevrilir.
+            RectTransform safe = UiKit.Screen("TowerActionPanel_Canvas", transform, 120, out canvas);
+            root = UiKit.Container("Root", canvas.transform);
 
             // 11 Aralik 2026: iki yuzen dugme yerine TEK kart - ad, seviye,
             // siradaki seviyenin getirisi, YUKSELT ve SAT yan yana (dokunma
             // hedefi 45dp+). Kart secilen kulenin karsi yarisinda durur.
-            card = UiKit.Panel("Kart", root, new Color(0.1f, 0.12f, 0.13f, 0.95f));
+            card = UiKit.Card("Kart", root, UiKit.Paper);
             card.sizeDelta = new Vector2(CardWidth, CardHeight);
 
-            title = CardLabel("Ad", 0f, 16f, CardWidth, 76f, 44, TextAnchor.MiddleLeft, Color.white);
-            effect = CardLabel("Getiri", 0f, 96f, CardWidth, 76f, 32, TextAnchor.MiddleLeft,
-                new Color(0.82f, 0.9f, 0.8f));
+            title = CardLabel("Ad", 0f, 16f, CardWidth, 76f, 50, TextAnchor.MiddleLeft, UiKit.Brick);
+            effect = CardLabel("Getiri", 0f, 96f, CardWidth, 76f, 38, TextAnchor.MiddleLeft,
+                UiKit.Ink);
             effect.horizontalOverflow = HorizontalWrapMode.Wrap;
 
             float y = CardHeight - ButtonHeight - 18f;
             float half = (CardWidth - 3f * 18f) * 0.5f;
 
-            upgradeButtonComponent = UiKit.Button("Yukselt", card, new Color(0.25f, 0.55f, 0.3f, 0.95f));
+            upgradeButtonComponent = UiKit.Button("Yukselt", card, UiKit.Green);
             upgradeImage = upgradeButtonComponent.GetComponent<Image>();
             SetTopLeft(upgradeButtonComponent.GetComponent<RectTransform>(), 18f, y, half, ButtonHeight);
-            upgradeLabel = UiKit.Label("Metin", upgradeButtonComponent.transform, 38, TextAnchor.MiddleCenter,
+            upgradeLabel = UiKit.Label("Metin", upgradeButtonComponent.transform, 46, TextAnchor.MiddleCenter,
                 new Color(0.97f, 0.97f, 0.93f));
 
-            sellButtonComponent = UiKit.Button("Sat", card, new Color(0.55f, 0.3f, 0.25f, 0.95f));
+            sellButtonComponent = UiKit.Button("Sat", card, UiKit.Brick);
             SetTopLeft(sellButtonComponent.GetComponent<RectTransform>(), 18f * 2f + half, y, half, ButtonHeight);
-            sellLabel = UiKit.Label("Metin", sellButtonComponent.transform, 38, TextAnchor.MiddleCenter,
+            sellLabel = UiKit.Label("Metin", sellButtonComponent.transform, 46, TextAnchor.MiddleCenter,
                 new Color(0.97f, 0.97f, 0.93f));
 
             upgradeButtonComponent.onClick.AddListener(OnUpgradeClicked);
@@ -118,7 +109,7 @@ namespace Frontline.Runtime.UI
                                TextAnchor anchor, Color color)
         {
             var holder = UiKit.Container(name, card);
-            SetTopLeft(holder, x + 20f, y, w - 40f, h);
+            SetTopLeft(holder, x + 40f, y, w - 80f, h);
             return UiKit.Label("Metin", holder, size, anchor, color);
         }
 
@@ -135,7 +126,11 @@ namespace Frontline.Runtime.UI
         {
             Emplacement tower = selection != null ? selection.Selected : null;
 
-            if (tower == null)
+            // Hediye, mola ya da sonuc penceresi acikken kart onlarin ustune cikmasin.
+            bool dialogOpen = Time.timeScale <= 0f || (draft != null && draft.IsOpen)
+                              || (run != null && run.State != RunState.Running);
+
+            if (tower == null || dialogOpen)
             {
                 SetVisible(false);
                 lastBound = null;
@@ -167,29 +162,27 @@ namespace Frontline.Runtime.UI
         private void Refresh(Emplacement tower)
         {
             title.text = Frontline.Core.UI.HudFormat.TowerName(tower.kind)
-                         + "   Sv " + tower.Level + "/" + Emplacement.MaxLevel;
+                         + "  ·  Seviye " + tower.Level;
 
             bool maxed = tower.Level >= Emplacement.MaxLevel;
             upgradeButtonComponent.gameObject.SetActive(!maxed);
 
             if (maxed)
             {
-                effect.text = "En yuksek seviye.";
+                effect.text = "En yüksek seviyede.";
             }
             else
             {
-                int baseCost = economy != null ? economy.CostFor(tower.kind) : 0;
+                int baseCost = economy != null ? economy.ListPrice(tower.kind) : 0;
                 int cost = Emplacement.UpgradeCost(baseCost, tower.Level);
                 bool affordable = economy != null && economy.Economy.CanAfford(cost);
 
                 string gain = TowerInfoBuilder.UpgradeEffect(tower.kind, tower.Level);
-                effect.text = "Sv " + (tower.Level + 1) + ": " + (gain.Length > 0 ? gain : "daha guclu");
+                effect.text = "Seviye " + (tower.Level + 1) + ": " + (gain.Length > 0 ? gain : "daha güçlü");
 
-                upgradeLabel.text = "YUKSELT  " + cost;
+                upgradeLabel.text = "YÜKSELT  " + cost;
                 upgradeButtonComponent.interactable = affordable;
-                Color c = upgradeImage.color;
-                c.a = affordable ? 0.95f : 0.45f;
-                upgradeImage.color = c;
+                upgradeImage.color = affordable ? UiKit.Green : UiKit.Dim;
             }
 
             sellLabel.text = "SAT  +" + tower.SellValue();

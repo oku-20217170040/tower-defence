@@ -80,7 +80,8 @@ namespace Frontline.Runtime
             if (targetCamera == null || world.Scenery == null) return;
 
             int cell;
-            if (!GridPick.ScreenToCell(targetCamera, screenPosition, world.Space, world.Heights, out cell)) return;
+            if (!GridPick.ScreenToScenery(targetCamera, screenPosition, world, out cell) &&
+                !GridPick.ScreenToCell(targetCamera, screenPosition, world.Space, world.Heights, out cell)) return;
 
             // Ayakta ortu olmayan hucreye dokunus bu bilesenin isi degil -
             // TowerPlacer (kurma) ya da TowerSelection (kule secme) hallediyor.

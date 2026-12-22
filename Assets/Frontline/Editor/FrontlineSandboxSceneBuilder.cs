@@ -87,7 +87,7 @@ namespace Frontline.EditorTools
             var sunGo = new GameObject("Sun");
             var sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.97f, 0.9f);
+            sun.color = new Color(1f, 0.96f, 0.86f);
             sun.intensity = 1f;
             sun.shadows = LightShadows.Hard;
             sun.shadowStrength = 0.85f;
@@ -95,7 +95,7 @@ namespace Frontline.EditorTools
                 new Vector3(0.45f, -0.45f, 0.8f).normalized, Vector3.back);
 
             // Sis ufku gizler (kamera far 90); gokyuzu rengi sisle ayni.
-            Color haze = new Color(0.66f, 0.80f, 0.86f);
+            Color haze = new Color(0.90f, 0.86f, 0.72f);   // ikindi pusu
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = haze;
@@ -320,7 +320,7 @@ namespace Frontline.EditorTools
             var camera = cameraGo.AddComponent<Camera>();
             camera.orthographic = true;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.05f, 0.06f, 0.05f);
+            camera.backgroundColor = new Color(0.53f, 0.67f, 0.32f);
             cameraGo.AddComponent<AudioListener>();
 
             var menuGo = new GameObject("MainMenuScreen");
@@ -500,7 +500,7 @@ namespace Frontline.EditorTools
             art.radarWavePrefab = LoadPrefab("fx/radar_wave");
             art.craterFlamePrefab = LoadPrefab("fx/crater_flame");
 
-            art.treePrefabs = LoadPrefabs("trees", "tree_small", "tree_large", "tree_pine");
+            art.treePrefabs = LoadPrefabs("trees", "tree_small", "tree_large", "tree_pine", "tree_hay");
             art.rockPrefabs = LoadPrefabs("rocks", "rock_small", "rock_large", "rock_flat");
             art.craterPrefabs = LoadPrefabs("craters", "crater_a", "crater_b");
             art.mountainPrefabs = LoadPrefabs("mountains", "mountain_a", "mountain_b", "mountain_c");
@@ -508,6 +508,14 @@ namespace Frontline.EditorTools
             art.flowerPrefabs = LoadPrefabs("flowers", "flower_a", "flower_b", "flower_c");
             art.grassPrefabs = LoadPrefabs("grass", "grass_a", "grass_b");
             art.cliffPrefabs = LoadPrefabs("cliffs", "cliff_a", "cliff_b");
+            art.obstaclePrefabs = LoadPrefabs("obstacles", "ob_well", "ob_cart", "ob_scarecrow", "ob_shed", "ob_fountain", "ob_house", "ob_house_b", "ob_barn");
+            art.farmPrefabs = LoadPrefabs("village", "farm_wheat", "farm_cabbage", "farm_pumpkin");
+            art.nestPrefab = LoadPrefab("village/nest");
+            art.bridgePrefab = LoadPrefab("village/bridge");
+            art.particleMaterial = AssetDatabase.LoadAssetAtPath<Material>(Frontline3DPrefabBuilder.ParticleMaterialPath);
+            art.snowToon = AssetDatabase.LoadAssetAtPath<Material>(Frontline3DPrefabBuilder.ToonSnowMaterialPath);
+            art.autumnToon = AssetDatabase.LoadAssetAtPath<Material>(Frontline3DPrefabBuilder.ToonAutumnMaterialPath);
+            art.baseSailsPrefab = LoadPrefab("base/home_sails");
         }
 
         private static ArtLibrary.UnitArt MakeUnit(UnitType type, string file, Color tint)
